@@ -1,0 +1,333 @@
+import { useState } from 'react'
+import {
+  FiCheck,
+  FiEye,
+  FiEyeOff,
+  FiLock,
+  FiMail,
+  FiMapPin,
+  FiPhone,
+  FiUser,
+  FiUserPlus,
+  FiX,
+} from 'react-icons/fi'
+import { workerRoles } from '@/utils/workers'
+
+const emptyForm = {
+  fullName: '',
+  phone: '+998',
+  email: '',
+  password: '',
+  role: 'cashier',
+  branchId: '',
+}
+
+function generatePassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyz'
+  const digits = '23456789'
+  const pick = (source) => source[Math.floor(Math.random() * source.length)]
+  let value = 'sedap'
+  for (let index = 0; index < 4; index += 1) value += pick(letters)
+  for (let index = 0; index < 2; index += 1) value += pick(digits)
+  return value
+}
+
+export default function WorkerFormModal({
+  branches,
+  saving,
+  onClose,
+  onSubmit,
+}) {
+  const [form, setForm] = useState(() => ({
+    ...emptyForm,
+    branchId: branches[0] ? String(branches[0].id) : '',
+  }))
+  const [showPassword, setShowPassword] = useState(false)
+  const [formError, setFormError] = useState(null)
+
+  const handleChange = (event) => {
+    const { name, value } = event.target
+    setFormError(null)
+    setForm((previous) => ({ ...previous, [name]: value }))
+  }
+
+  const handleClose = () => {
+    if (saving) return
+    onClose()
+  }
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+
+    const fullName = form.fullName.trim().replace(/\s+/g, ' ')
+    const phone = form.phone.trim()
+    const email = form.email.trim().toLowerCase()
+
+    if (fullName.split(' ').length < 2) {
+      setFormError("To'liq ism va familiyani kiriting.")
+      return
+    }
+
+    if (!/^\+998\d{9}$/.test(phone.replace(/[\s-]/g, ''))) {
+      setFormError("Telefon raqami +998XXXXXXXXX ko'rinishida bo'lishi kerak.")
+      return
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFormError("Email manzili noto'g'ri.")
+      return
+    }
+
+    if (form.password.length < 6) {
+      setFormError("Parol kamida 6 belgidan iborat bo'lishi kerak.")
+      return
+    }
+
+    if (!form.branchId) {
+      setFormError('Filialni tanlang.')
+      return
+    }
+
+    onSubmit({
+      fullName,
+      phone,
+      email,
+      password: form.password,
+      role: form.role,
+      branchId: Number(form.branchId),
+    })
+  }
+
+  return (
+    <div className="modal modal-open z-50">
+      <div className="modal-box max-w-2xl p-0">
+        <div className="flex items-start justify-between gap-3 border-b border-base-300/70 p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <FiUserPlus className="size-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-extrabold">Yangi xodim</h2>
+              <p className="mt-0.5 text-xs text-base-content/50">
+                Xodim ma'lumotlari va filialini belgilang
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="btn btn-square btn-ghost btn-sm"
+            aria-label="Yopish"
+          >
+            <FiX className="size-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="grid gap-4 p-5 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="worker-name" className="field-label">
+                To'liq ism
+              </label>
+              <label className="input flex w-full items-center gap-2.5">
+                <FiUser className="size-4 shrink-0 text-base-content/35" />
+                <input
+                  id="worker-name"
+                  name="fullName"
+                  value={form.fullName}
+                  onChange={handleChange}
+                  placeholder="Masalan: Aziza Karimova"
+                  className="grow text-sm"
+                  required
+                />
+              </label>
+            </div>
+
+            <div>
+              <label htmlFor="worker-phone" className="field-label">
+                Telefon
+              </label>
+              <label className="input flex w-full items-center gap-2.5">
+                <FiPhone className="size-4 shrink-0 text-base-content/35" />
+                <input
+                  id="worker-phone"
+                  name="phone"
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="+998901234567"
+                  inputMode="tel"
+                  className="grow text-sm"
+                  required
+                />
+              </label>
+            </div>
+
+            <div>
+              <label htmlFor="worker-email" className="field-label">
+                Email
+              </label>
+              <label className="input flex w-full items-center gap-2.5">
+                <FiMail className="size-4 shrink-0 text-base-content/35" />
+                <input
+                  id="worker-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="xodim@sedap.uz"
+                  autoComplete="off"
+                  className="grow text-sm"
+                  required
+                />
+              </label>
+            </div>
+
+            <div>
+              <label htmlFor="worker-password" className="field-label">
+                Parol
+              </label>
+              <label className="input flex w-full items-center gap-2.5 pr-1">
+                <FiLock className="size-4 shrink-0 text-base-content/35" />
+                <input
+                  id="worker-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder="Kamida 6 belgi"
+                  autoComplete="new-password"
+                  className="grow text-sm"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="btn btn-circle btn-ghost btn-xs text-base-content/40"
+                  aria-label={
+                    showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"
+                  }
+                >
+                  {showPassword ? (
+                    <FiEyeOff className="size-3.5" />
+                  ) : (
+                    <FiEye className="size-3.5" />
+                  )}
+                </button>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setForm((previous) => ({
+                    ...previous,
+                    password: generatePassword(),
+                  }))
+                  setShowPassword(true)
+                  setFormError(null)
+                }}
+                className="mt-1.5 text-[10px] font-bold text-primary hover:underline"
+              >
+                Tasodifiy parol yaratish
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="worker-role" className="field-label">
+                Lavozim
+              </label>
+              <select
+                id="worker-role"
+                name="role"
+                value={form.role}
+                onChange={handleChange}
+                className="select w-full border-base-300 text-sm font-semibold"
+                required
+              >
+                {workerRoles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="worker-branch" className="field-label">
+                Filial
+              </label>
+              <div className="relative">
+                <FiMapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-base-content/35" />
+                <select
+                  id="worker-branch"
+                  name="branchId"
+                  value={form.branchId}
+                  onChange={handleChange}
+                  className="select w-full border-base-300 pl-9 text-sm font-semibold"
+                  required
+                >
+                  <option value="" disabled>
+                    Filialni tanlang
+                  </option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name} ({branch.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-field border border-error/20 bg-error/10 px-3 py-2.5 text-xs font-semibold text-error sm:col-span-2"
+              >
+                {formError}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 rounded-field bg-base-200/60 px-3 py-2.5 text-[11px] leading-relaxed text-base-content/50 sm:col-span-2">
+              <FiCheck className="size-3.5 shrink-0 text-success" />
+              Yangi xodim darhol faol bo'ladi va tanlangan filialga
+              biriktiriladi.
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 border-t border-base-300/70 p-5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={saving}
+              className="btn btn-ghost btn-sm"
+            >
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary btn-sm gap-2"
+            >
+              {saving ? (
+                <>
+                  <span className="loading loading-spinner loading-xs" />
+                  Saqlanmoqda...
+                </>
+              ) : (
+                <>
+                  <FiUserPlus className="size-3.5" />
+                  Xodim qo'shish
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <button
+        type="button"
+        aria-label="Modalni yopish"
+        onClick={handleClose}
+        className="modal-backdrop"
+      />
+    </div>
+  )
+}
