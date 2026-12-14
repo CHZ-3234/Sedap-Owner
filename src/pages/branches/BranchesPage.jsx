@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import {
   FiArrowUpRight,
   FiBriefcase,
@@ -8,11 +9,13 @@ import {
   FiCreditCard,
   FiMapPin,
   FiPhone,
+  FiPlus,
   FiRefreshCw,
   FiTrendingUp,
   FiUser,
   FiUsers,
 } from 'react-icons/fi'
+import BranchFormModal from '@/components/branches/BranchFormModal'
 import PageHeader from '@/components/common/PageHeader'
 import {
   fetchSales,
@@ -20,6 +23,7 @@ import {
   selectSales,
 } from '@/features/sales/salesSlice'
 import {
+  createBranch,
   fetchDirectory,
   selectBranches,
   selectWorkers,
@@ -31,8 +35,8 @@ import {
   formatDate,
   formatSum,
   getInitials,
-  roleLabels,
 } from '@/utils/formatters'
+import useRoles from '@/hooks/useRoles'
 
 export default function BranchesPage() {
   const dispatch = useDispatch()
@@ -43,6 +47,22 @@ export default function BranchesPage() {
   const { status, error } = useSelector(selectSales)
 
   const loading = status === 'loading'
+  const [formOpen, setFormOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const { label: roleLabel } = useRoles()
+
+  const handleCreate = async (payload) => {
+    setCreating(true)
+    try {
+      const branch = await dispatch(createBranch(payload)).unwrap()
+      toast.success(`${branch.name} qo'shildi`)
+      setFormOpen(false)
+    } catch (message) {
+      toast.error(message)
+    } finally {
+      setCreating(false)
+    }
+  }
 
   useEffect(() => {
     if (workersStatus === 'idle') dispatch(fetchDirectory())
@@ -96,7 +116,7 @@ export default function BranchesPage() {
     {
       label: 'Filiallar',
       value: `${allBranches.length} ta`,
-      hint: 'Barcha faol filiallar',
+      hint: `${allBranches.filter((b) => b.status === 'active').length} ta faol`,
       icon: FiMapPin,
       tone: 'bg-primary/10 text-primary',
     },
@@ -117,7 +137,7 @@ export default function BranchesPage() {
     {
       label: 'Haftalik tushum',
       value: formatSum(totals.weekRevenue),
-      hint: 'Oxirgi 7 kun',
+      hint: 'Shu hafta (dushanbadan)',
       icon: FiCreditCard,
       tone: 'bg-warning/15 text-warning',
     },
@@ -130,17 +150,27 @@ export default function BranchesPage() {
         title="Filiallar"
         subtitle="Barcha filiallar holati, jamoasi va sotuv ko'rsatkichlari."
         actions={
-          <button
-            type="button"
-            onClick={() => dispatch(fetchSales())}
-            disabled={loading}
-            className="btn btn-sm gap-2 border border-base-300 bg-base-100"
-          >
-            <FiRefreshCw
-              className={`size-3.5 ${loading ? 'animate-spin' : ''}`}
-            />
-            Yangilash
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => dispatch(fetchSales())}
+              disabled={loading}
+              className="btn btn-sm gap-2 border border-base-300 bg-base-100"
+            >
+              <FiRefreshCw
+                className={`size-3.5 ${loading ? 'animate-spin' : ''}`}
+              />
+              Yangilash
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormOpen(true)}
+              className="btn btn-primary btn-sm gap-2"
+            >
+              <FiPlus className="size-3.5" />
+              Yangi filial
+            </button>
+          </>
         }
       />
 
@@ -158,7 +188,9 @@ export default function BranchesPage() {
           <div key={label} className="surface p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-base-content/45">{label}</p>
+                <p className="text-xs font-bold text-base-content/45">
+                  {label}
+                </p>
                 <p className="mt-2 truncate text-xl font-extrabold tracking-tight">
                   {value}
                 </p>
@@ -196,7 +228,12 @@ export default function BranchesPage() {
                     </span>
                     <div>
                       <h2 className="text-base font-extrabold tracking-tight">
-                        {branch.name}
+                        <Link
+                          to={`/branches/${branch.id}`}
+                          className="hover:text-primary"
+                        >
+                          {branch.name}
+                        </Link>
                       </h2>
                       <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-base-content/50">
                         <span className="rounded bg-base-100/80 px-1.5 py-0.5 font-mono text-[10px]">
@@ -235,7 +272,7 @@ export default function BranchesPage() {
                     {formatSum(week.summary.revenue)}
                   </p>
                   <p className="mt-0.5 text-[10px] font-semibold text-base-content/40">
-                    {week.summary.orders} chek
+                    {week.summary.paidOrders} chek
                   </p>
                 </div>
 
@@ -270,7 +307,8 @@ export default function BranchesPage() {
                   <div className="flex items-center gap-2.5 rounded-field bg-base-200/50 px-3 py-2.5 text-xs">
                     <FiCalendar className="size-3.5 shrink-0 text-base-content/35" />
                     <span className="font-semibold text-base-content/60">
-                      Ochilgan: {formatDate(branch.openedAt || branch.createdAt)}
+                      Ochilgan:{' '}
+                      {formatDate(branch.openedAt || branch.createdAt)}
                     </span>
                   </div>
                 </div>
@@ -294,9 +332,7 @@ export default function BranchesPage() {
                     {staff.slice(0, 4).map((worker) => (
                       <div
                         key={worker.id}
-                        title={`${worker.fullName} · ${
-                          roleLabels[worker.role] || worker.role
-                        }`}
+                        title={`${worker.fullName} · ${roleLabel(worker.role)}`}
                         className="avatar avatar-placeholder border-2 border-base-100"
                       >
                         <div className="w-7 rounded-full bg-base-200 text-base-content/55">
@@ -320,10 +356,10 @@ export default function BranchesPage() {
                     {staff.length} xodim
                   </p>
                   <Link
-                    to="/workers"
-                    className="btn btn-ghost btn-xs gap-1 text-primary"
+                    to={`/branches/${branch.id}`}
+                    className="btn btn-primary btn-xs gap-1"
                   >
-                    Xodimlarni ko'rish
+                    Batafsil
                     <FiArrowUpRight className="size-3" />
                   </Link>
                 </div>
@@ -348,6 +384,13 @@ export default function BranchesPage() {
           Tushum faqat to'langan cheklar bo'yicha hisoblanadi
         </span>
       </div>
+      {formOpen && (
+        <BranchFormModal
+          saving={creating}
+          onClose={() => setFormOpen(false)}
+          onSubmit={handleCreate}
+        />
+      )}
     </div>
   )
 }

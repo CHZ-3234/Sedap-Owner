@@ -1,18 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
-import {
-  FiChevronDown,
-  FiGlobe,
-  FiLogOut,
-  FiMenu,
-  FiUser,
-  FiUserPlus,
-} from 'react-icons/fi'
-import Logo from '@/components/common/Logo'
+import { Link, matchPath, useLocation } from 'react-router-dom'
+import { FiLogOut, FiMenu, FiUser } from 'react-icons/fi'
+import NotificationBell from '@/components/layout/NotificationBell'
+import { navigation } from '@/config/navigation'
 import { selectUser } from '@/features/auth/authSlice'
 import useLogout from '@/hooks/useLogout'
-import { formatDate, getInitials, roleLabels } from '@/utils/formatters'
+import { formatDate, getInitials } from '@/utils/formatters'
 
 const initialNow = new Date()
 
@@ -24,32 +18,34 @@ function Clock() {
     return () => clearInterval(timer)
   }, [])
 
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+
   return (
-    <div className="hidden text-right sm:block">
-      <p className="text-sm font-extrabold leading-none tabular-nums">
-        {now.toLocaleTimeString('uz-UZ', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        })}
-      </p>
-      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/40">
-        {formatDate(now, { short: true, noYear: true })}
-      </p>
+    <div className="hidden items-center gap-2 rounded-full bg-base-200 px-3 py-1.5 text-xs font-bold sm:flex">
+      <span className="text-base-content/50">{formatDate(now, { noYear: true })}</span>
+      <span className="h-3 w-px bg-base-300" />
+      <span className="tabular-nums">{time}</span>
     </div>
+  )
+}
+
+function usePageInfo() {
+  const { pathname } = useLocation()
+  return (
+    navigation.find((item) => matchPath({ path: item.to, end: Boolean(item.end) }, pathname)) || {
+      label: 'Owner panel',
+    }
   )
 }
 
 export default function Navbar({ onMenu }) {
   const user = useSelector(selectUser)
   const handleLogout = useLogout()
-
-  const initials = getInitials(user?.fullName)
-  const roleLabel = roleLabels[user?.role] || 'Owner'
+  const page = usePageInfo()
 
   return (
-    <header className="sticky top-0 z-30 border-b border-base-300/70 bg-base-100/85 backdrop-blur-lg">
-      <div className="flex h-16 items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-base-300/60 bg-panel/85 backdrop-blur-lg">
+      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={onMenu}
@@ -59,65 +55,38 @@ export default function Navbar({ onMenu }) {
           <FiMenu className="size-5" />
         </button>
 
-        <div className="lg:hidden">
-          <Logo subtitle={null} />
-        </div>
+        <nav aria-label="Joylashuv" className="flex min-w-0 items-center gap-2 text-sm">
+          <span className="hidden font-semibold text-base-content/40 sm:inline">Sedap</span>
+          <span className="hidden text-base-content/25 sm:inline">/</span>
+          <span className="truncate font-extrabold">{page.label}</span>
+        </nav>
 
-        <div className="hidden min-w-0 items-center gap-2 lg:flex">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
-            <FiGlobe className="size-3.5 shrink-0" />
-            Barcha filiallar
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-xs font-bold text-success">
-            <span className="size-1.5 animate-pulse rounded-full bg-success" />
-            Boshqaruv faol
-          </span>
-        </div>
-
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <Link
-            to="/workers"
-            className="btn btn-primary btn-sm hidden gap-1.5 sm:inline-flex"
-          >
-            <FiUserPlus className="size-3.5" />
-            Yangi xodim
-          </Link>
-
+        <div className="ml-auto flex items-center gap-2">
           <Clock />
-
-          <div className="hidden h-8 w-px bg-base-300/70 sm:block" />
+          <NotificationBell />
 
           <div className="dropdown dropdown-end">
             <div
               tabIndex={0}
               role="button"
-              className="flex cursor-pointer items-center gap-2 rounded-full border border-base-300/70 bg-base-100 py-1 pl-1 pr-2 transition hover:bg-base-200"
+              aria-label="Profil menyusi"
+              className="avatar avatar-placeholder cursor-pointer"
             >
-              <div className="avatar avatar-placeholder">
-                <div className="w-9 rounded-full bg-primary text-primary-content">
-                  <span className="text-xs font-extrabold">{initials}</span>
-                </div>
+              <div className="w-9 rounded-full bg-primary text-primary-content ring-2 ring-base-100 transition hover:ring-primary/30">
+                <span className="text-xs font-extrabold">{getInitials(user?.fullName)}</span>
               </div>
-              <div className="hidden text-left sm:block">
-                <p className="max-w-[150px] truncate text-xs font-extrabold leading-none">
-                  {user?.fullName}
-                </p>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/40">
-                  {roleLabel}
-                </p>
-              </div>
-              <FiChevronDown className="hidden size-4 text-base-content/40 sm:block" />
             </div>
 
             <ul
               tabIndex={0}
               className="dropdown-content menu z-50 mt-2 w-56 gap-1 rounded-box border border-base-300/70 bg-base-100 p-2 shadow-xl"
             >
-              <li className="menu-title px-3 py-1 text-[10px] uppercase tracking-[0.2em]">
-                {user?.email}
+              <li className="menu-title px-3 py-1">
+                <span className="text-xs font-extrabold normal-case text-base-content">{user?.fullName}</span>
+                <span className="text-[11px] font-medium normal-case">{user?.email}</span>
               </li>
               <li>
-                <Link to="/profile">
+                <Link to="/profile" onClick={() => document.activeElement?.blur()}>
                   <FiUser className="size-4" />
                   Profil
                 </Link>

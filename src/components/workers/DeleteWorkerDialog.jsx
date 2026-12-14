@@ -1,5 +1,6 @@
+import { createPortal } from 'react-dom'
 import { FiAlertTriangle, FiTrash2, FiUser, FiX } from 'react-icons/fi'
-import { roleLabels } from '@/utils/formatters'
+import useRoles from '@/hooks/useRoles'
 
 export default function DeleteWorkerDialog({
   worker,
@@ -7,9 +8,12 @@ export default function DeleteWorkerDialog({
   onClose,
   onConfirm,
 }) {
+  const { label: roleLabel } = useRoles()
+
   if (!worker) return null
 
-  return (
+  // Portal to <body> so the backdrop covers the whole screen, sidebar included.
+  return createPortal(
     <div className="modal modal-open z-50">
       <div className="modal-box max-w-md p-0">
         <div className="flex items-start justify-between gap-3 border-b border-base-300/70 p-5">
@@ -45,7 +49,7 @@ export default function DeleteWorkerDialog({
                 {worker.fullName}
               </p>
               <p className="truncate text-xs text-base-content/50">
-                {roleLabels[worker.role] || worker.role} · {worker.email}
+                {roleLabel(worker.role)} · {worker.email}
               </p>
             </div>
           </div>
@@ -95,6 +99,7 @@ export default function DeleteWorkerDialog({
         onClick={onClose}
         className="modal-backdrop"
       />
-    </div>
+    </div>,
+    document.body,
   )
 }

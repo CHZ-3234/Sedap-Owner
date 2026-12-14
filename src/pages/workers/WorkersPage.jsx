@@ -5,6 +5,7 @@ import {
   FiAlertTriangle,
   FiBriefcase,
   FiCheckCircle,
+  FiEdit2,
   FiFilter,
   FiLock,
   FiPlus,
@@ -19,6 +20,7 @@ import {
 import EmptyState from '@/components/common/EmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import DeleteWorkerDialog from '@/components/workers/DeleteWorkerDialog'
+import RolesModal from '@/components/workers/RolesModal'
 import WorkerFormModal from '@/components/workers/WorkerFormModal'
 import { selectUser } from '@/features/auth/authSlice'
 import {
@@ -29,13 +31,11 @@ import {
   selectBranches,
   selectWorkers,
   selectWorkersState,
+  updateWorker,
 } from '@/features/workers/workersSlice'
-import { formatDate, getInitials, roleLabels } from '@/utils/formatters'
-import {
-  workerRoles,
-  workerRoleStyles,
-  workerStatusMeta,
-} from '@/utils/workers'
+import useRoles from '@/hooks/useRoles'
+import { formatDate, getInitials } from '@/utils/formatters'
+import { workerStatusMeta } from '@/utils/workers'
 
 const roleOrder = ['owner', 'manager', 'cashier', 'cooker', 'courier']
 
@@ -50,6 +50,9 @@ export default function WorkersPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [branchFilter, setBranchFilter] = useState('all')
   const [formOpen, setFormOpen] = useState(false)
+  const [editingWorker, setEditingWorker] = useState(null)
+  const [rolesOpen, setRolesOpen] = useState(false)
+  const { roles, assignable, label: roleLabel, style: roleStyleOf } = useRoles()
   const [pendingDelete, setPendingDelete] = useState(null)
 
   const loading = status === 'loading'
@@ -122,8 +125,11 @@ export default function WorkersPage() {
           .some((value) => String(value).toLowerCase().includes(needle))
       })
       .sort((a, b) => {
-        const orderA = roleOrder.indexOf(a.role)
-        const orderB = roleOrder.indexOf(b.role)
+        // Built-in roles first in a fixed order, custom roles after them.
+        const rank = (role) =>
+          roleOrder.includes(role) ? roleOrder.indexOf(role) : roleOrder.length
+        const orderA = rank(a.role)
+        const orderB = rank(b.role)
         if (orderA !== orderB) return orderA - orderB
         return String(a.fullName).localeCompare(String(b.fullName))
       })
@@ -134,6 +140,16 @@ export default function WorkersPage() {
       await dispatch(createWorker(payload)).unwrap()
       toast.success("Yangi xodim qo'shildi")
       setFormOpen(false)
+    } catch (message) {
+      toast.error(message)
+    }
+  }
+
+  const handleUpdate = async (changes) => {
+    try {
+      await dispatch(updateWorker({ id: editingWorker.id, changes })).unwrap()
+      toast.success("Xodim ma'lumotlari saqlandi")
+      setEditingWorker(null)
     } catch (message) {
       toast.error(message)
     }
@@ -188,6 +204,14 @@ export default function WorkersPage() {
                 className={`size-3.5 ${loading ? 'animate-spin' : ''}`}
               />
               Yangilash
+            </button>
+            <button
+              type="button"
+              onClick={() => setRolesOpen(true)}
+              className="btn btn-sm gap-2 border border-base-300 bg-base-100"
+            >
+              <FiBriefcase className="size-3.5" />
+              Rollar
             </button>
             <button
               type="button"
@@ -270,7 +294,7 @@ export default function WorkersPage() {
                 className="select select-sm w-full border-base-300 bg-base-100 pl-9 text-xs font-bold sm:w-auto"
               >
                 <option value="all">Barcha lavozimlar</option>
-                {workerRoles.map((role) => (
+                {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.label}
                   </option>
@@ -308,7 +332,7 @@ export default function WorkersPage() {
         {visibleWorkers.length > 0 ? (
           <div className="overflow-x-auto">
             <div className="min-w-[880px]">
-              <div className="grid grid-cols-[1.6fr_1.1fr_0.9fr_0.9fr_0.8fr_0.55fr] gap-3 border-b border-base-300/70 bg-base-200/50 px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-base-content/40">
+              <div className="grid grid-cols-[1.6fr_1.1fr_0.9fr_0.9fr_0.8fr_0.75fr] gap-3 border-b border-base-300/70 bg-base-200/50 px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-base-content/40">
                 <span>Xodim</span>
                 <span>Aloqa</span>
                 <span>Lavozim</span>
@@ -318,8 +342,7 @@ export default function WorkersPage() {
               </div>
 
               {visibleWorkers.map((worker) => {
-                const roleStyle =
-                  workerRoleStyles[worker.role] || workerRoleStyles.cashier
+                const roleStyle = roleStyleOf(worker.role)
                 const statusMeta =
                   workerStatusMeta[worker.status] || workerStatusMeta.inactive
                 const isSelf = String(worker.id) === String(currentUser?.id)
@@ -329,7 +352,7 @@ export default function WorkersPage() {
                 return (
                   <div
                     key={worker.id}
-                    className="data-row grid-cols-[1.6fr_1.1fr_0.9fr_0.9fr_0.8fr_0.55fr]"
+                    className="data-row grid-cols-[1.6fr_1.1fr_0.9fr_0.9fr_0.8fr_0.75fr]"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="avatar avatar-placeholder shrink-0">
@@ -366,7 +389,7 @@ export default function WorkersPage() {
                     <span
                       className={`w-fit rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${roleStyle}`}
                     >
-                      {roleLabels[worker.role] || worker.role}
+                      {roleLabel(worker.role)}
                     </span>
 
                     <p className="truncate text-xs font-semibold text-base-content/60">
@@ -385,7 +408,16 @@ export default function WorkersPage() {
                       {statusMeta.label}
                     </span>
 
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingWorker(worker)}
+                        aria-label={`${worker.fullName}ni tahrirlash`}
+                        title="Tahrirlash"
+                        className="btn btn-ghost btn-xs hover:bg-base-200"
+                      >
+                        <FiEdit2 className="size-3.5" />
+                      </button>
                       {canDelete ? (
                         <button
                           type="button"
@@ -461,12 +493,27 @@ export default function WorkersPage() {
 
       {formOpen && (
         <WorkerFormModal
+          roles={assignable}
           branches={branches}
           saving={saving}
           onClose={() => setFormOpen(false)}
           onSubmit={handleCreate}
         />
       )}
+
+      {editingWorker && (
+        <WorkerFormModal
+          key={editingWorker.id}
+          worker={editingWorker}
+          roles={assignable}
+          branches={branches}
+          saving={saving}
+          onClose={() => setEditingWorker(null)}
+          onSubmit={handleUpdate}
+        />
+      )}
+
+      {rolesOpen && <RolesModal onClose={() => setRolesOpen(false)} />}
 
       <DeleteWorkerDialog
         worker={pendingDelete}

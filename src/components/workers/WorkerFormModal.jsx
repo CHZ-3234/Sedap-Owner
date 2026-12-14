@@ -1,6 +1,8 @@
+import { createPortal } from 'react-dom'
 import { useState } from 'react'
 import {
   FiCheck,
+  FiEdit2,
   FiEye,
   FiEyeOff,
   FiLock,
@@ -11,7 +13,6 @@ import {
   FiUserPlus,
   FiX,
 } from 'react-icons/fi'
-import { workerRoles } from '@/utils/workers'
 
 const emptyForm = {
   fullName: '',
@@ -32,16 +33,35 @@ function generatePassword() {
   return value
 }
 
+// `worker` given -> edit mode (no password field, status can change).
 export default function WorkerFormModal({
+  worker = null,
+  roles,
   branches,
   saving,
   onClose,
   onSubmit,
 }) {
-  const [form, setForm] = useState(() => ({
-    ...emptyForm,
-    branchId: branches[0] ? String(branches[0].id) : '',
-  }))
+  const editing = Boolean(worker)
+  // The owner account keeps its role, status and "all branches" scope.
+  const isOwner = worker?.role === 'owner'
+
+  const [form, setForm] = useState(() =>
+    editing
+      ? {
+          fullName: worker.fullName || '',
+          phone: worker.phone || '+998',
+          email: worker.email || '',
+          password: '',
+          role: worker.role,
+          branchId: worker.branchId != null ? String(worker.branchId) : '',
+          status: worker.status || 'active',
+        }
+      : {
+          ...emptyForm,
+          branchId: branches[0] ? String(branches[0].id) : '',
+        },
+  )
   const [showPassword, setShowPassword] = useState(false)
   const [formError, setFormError] = useState(null)
 
@@ -78,13 +98,29 @@ export default function WorkerFormModal({
       return
     }
 
-    if (form.password.length < 6) {
+    if (!editing && form.password.length < 6) {
       setFormError("Parol kamida 6 belgidan iborat bo'lishi kerak.")
       return
     }
 
-    if (!form.branchId) {
+    if (!isOwner && !form.branchId) {
       setFormError('Filialni tanlang.')
+      return
+    }
+
+    if (editing) {
+      onSubmit(
+        isOwner
+          ? { fullName, phone, email }
+          : {
+              fullName,
+              phone,
+              email,
+              role: form.role,
+              branchId: Number(form.branchId),
+              status: form.status,
+            },
+      )
       return
     }
 
@@ -98,18 +134,27 @@ export default function WorkerFormModal({
     })
   }
 
-  return (
+  // Portal to <body> so the backdrop covers the whole screen, sidebar included.
+  return createPortal(
     <div className="modal modal-open z-50">
       <div className="modal-box max-w-2xl p-0">
         <div className="flex items-start justify-between gap-3 border-b border-base-300/70 p-5">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <FiUserPlus className="size-5" />
+              {editing ? (
+                <FiEdit2 className="size-5" />
+              ) : (
+                <FiUserPlus className="size-5" />
+              )}
             </span>
             <div>
-              <h2 className="text-base font-extrabold">Yangi xodim</h2>
+              <h2 className="text-base font-extrabold">
+                {editing ? 'Xodimni tahrirlash' : 'Yangi xodim'}
+              </h2>
               <p className="mt-0.5 text-xs text-base-content/50">
-                Xodim ma'lumotlari va filialini belgilang
+                {editing
+                  ? worker.fullName
+                  : "Xodim ma'lumotlari va filialini belgilang"}
               </p>
             </div>
           </div>
@@ -182,53 +227,55 @@ export default function WorkerFormModal({
               </label>
             </div>
 
-            <div>
-              <label htmlFor="worker-password" className="field-label">
-                Parol
-              </label>
-              <label className="input flex w-full items-center gap-2.5 pr-1">
-                <FiLock className="size-4 shrink-0 text-base-content/35" />
-                <input
-                  id="worker-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={handleChange}
-                  placeholder="Kamida 6 belgi"
-                  autoComplete="new-password"
-                  className="grow text-sm"
-                  required
-                />
+            {!editing && (
+              <div>
+                <label htmlFor="worker-password" className="field-label">
+                  Parol
+                </label>
+                <label className="input flex w-full items-center gap-2.5 pr-1">
+                  <FiLock className="size-4 shrink-0 text-base-content/35" />
+                  <input
+                    id="worker-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={handleChange}
+                    placeholder="Kamida 6 belgi"
+                    autoComplete="new-password"
+                    className="grow text-sm"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="btn btn-circle btn-ghost btn-xs text-base-content/40"
+                    aria-label={
+                      showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"
+                    }
+                  >
+                    {showPassword ? (
+                      <FiEyeOff className="size-3.5" />
+                    ) : (
+                      <FiEye className="size-3.5" />
+                    )}
+                  </button>
+                </label>
                 <button
                   type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="btn btn-circle btn-ghost btn-xs text-base-content/40"
-                  aria-label={
-                    showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"
-                  }
+                  onClick={() => {
+                    setForm((previous) => ({
+                      ...previous,
+                      password: generatePassword(),
+                    }))
+                    setShowPassword(true)
+                    setFormError(null)
+                  }}
+                  className="mt-1.5 text-[10px] font-bold text-primary hover:underline"
                 >
-                  {showPassword ? (
-                    <FiEyeOff className="size-3.5" />
-                  ) : (
-                    <FiEye className="size-3.5" />
-                  )}
+                  Tasodifiy parol yaratish
                 </button>
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setForm((previous) => ({
-                    ...previous,
-                    password: generatePassword(),
-                  }))
-                  setShowPassword(true)
-                  setFormError(null)
-                }}
-                className="mt-1.5 text-[10px] font-bold text-primary hover:underline"
-              >
-                Tasodifiy parol yaratish
-              </button>
-            </div>
+              </div>
+            )}
 
             <div>
               <label htmlFor="worker-role" className="field-label">
@@ -240,9 +287,11 @@ export default function WorkerFormModal({
                 value={form.role}
                 onChange={handleChange}
                 className="select w-full border-base-300 text-sm font-semibold"
+                disabled={isOwner}
                 required
               >
-                {workerRoles.map((role) => (
+                {isOwner && <option value="owner">Owner</option>}
+                {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.label}
                   </option>
@@ -250,31 +299,52 @@ export default function WorkerFormModal({
               </select>
             </div>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="worker-branch" className="field-label">
-                Filial
-              </label>
-              <div className="relative">
-                <FiMapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-base-content/35" />
+            {editing && (
+              <div>
+                <label htmlFor="worker-status" className="field-label">
+                  Holat
+                </label>
                 <select
-                  id="worker-branch"
-                  name="branchId"
-                  value={form.branchId}
+                  id="worker-status"
+                  name="status"
+                  value={form.status}
                   onChange={handleChange}
-                  className="select w-full border-base-300 pl-9 text-sm font-semibold"
-                  required
+                  className="select w-full border-base-300 text-sm font-semibold"
+                  disabled={isOwner}
                 >
-                  <option value="" disabled>
-                    Filialni tanlang
-                  </option>
-                  {branches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.name} ({branch.code})
-                    </option>
-                  ))}
+                  <option value="active">Faol</option>
+                  <option value="inactive">Faol emas</option>
                 </select>
               </div>
-            </div>
+            )}
+
+            {!isOwner && (
+              <div className="sm:col-span-2">
+                <label htmlFor="worker-branch" className="field-label">
+                  Filial
+                </label>
+                <div className="relative">
+                  <FiMapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-base-content/35" />
+                  <select
+                    id="worker-branch"
+                    name="branchId"
+                    value={form.branchId}
+                    onChange={handleChange}
+                    className="select w-full border-base-300 pl-9 text-sm font-semibold"
+                    required
+                  >
+                    <option value="" disabled>
+                      Filialni tanlang
+                    </option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name} ({branch.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
             {formError && (
               <div
@@ -287,8 +357,11 @@ export default function WorkerFormModal({
 
             <div className="flex items-center gap-2 rounded-field bg-base-200/60 px-3 py-2.5 text-[11px] leading-relaxed text-base-content/50 sm:col-span-2">
               <FiCheck className="size-3.5 shrink-0 text-success" />
-              Yangi xodim darhol faol bo'ladi va tanlangan filialga
-              biriktiriladi.
+              {editing
+                ? isOwner
+                  ? "Owner hisobining roli va holati o'zgarmaydi. Parol bu yerda o'zgarmaydi."
+                  : "Parol o'zgarmaydi. Filial almashsa, xodim yangi filial paneliga kiradi."
+                : "Yangi xodim darhol faol bo'ladi va tanlangan filialga biriktiriladi."}
             </div>
           </div>
 
@@ -313,8 +386,12 @@ export default function WorkerFormModal({
                 </>
               ) : (
                 <>
-                  <FiUserPlus className="size-3.5" />
-                  Xodim qo'shish
+                  {editing ? (
+                    <FiCheck className="size-3.5" />
+                  ) : (
+                    <FiUserPlus className="size-3.5" />
+                  )}
+                  {editing ? 'Saqlash' : "Xodim qo'shish"}
                 </>
               )}
             </button>
@@ -328,6 +405,7 @@ export default function WorkerFormModal({
         onClick={handleClose}
         className="modal-backdrop"
       />
-    </div>
+    </div>,
+    document.body,
   )
 }

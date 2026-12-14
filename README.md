@@ -9,22 +9,28 @@ Sedap restoran tarmog'i uchun owner (rahbar) paneli. Xodimlarni yaratish va o'ch
 - React Router DOM 7 (protected/public route'lar)
 - Redux Toolkit + Redux Persist (auth sessiyasi)
 - React Icons, React Toastify
-- Axios + Sedap API (`Server/server.js`)
+- Axios + `../sedap-server` (oddiy json-server 0.17 + `db.json`)
 
 ## Imkoniyatlar
 
 - **Owner kirishi** — faqat `owner` roli uchun. Menejer, kassir, oshpaz va kuryerlar rad etiladi.
-- **Sotuvlar** — Monitor'dagi kabi to'liq analitika:
-  - bugungi tushum, mijozlar, o'rtacha chek va eng faol soat;
-  - `Bugun`, `1 hafta`, `1 oy` davrlari;
-  - oldingi davrga nisbatan o'sish/pasayish;
-  - soatlik yoki kunlik tushum grafigi;
-  - filiallar kesimi, top taomlar va so'nggi buyurtmalar;
-  - owner uchun filial bo'yicha filtr.
-- **Xodimlar** — yangi xodim yaratish, ro'yxatdan qidirish, lavozim/filial bo'yicha filtrlash va xodimni o'chirish.
-  - Owner o'z hisobini o'chira olmaydi.
+- **Dashboard** (bosh sahifa `/`):
+  - kalendar davrlar: `Kun`, `Hafta` (dushanbadan), `Oy`, `Yil` va filial filtri;
+  - 4 karta: tushum, buyurtmalar, bekor qilinganlar (soni, foizi, yo'qotilgan summa; 10% dan oshsa qizil), o'rtacha chek;
+  - oldingi davrning shu vaqtiga nisbatan o'sish/pasayish;
+  - tushum grafigi (soatlar / kunlar / oylar), top 5 taom, filiallar reytingi, kassirlar kesimi;
+  - **sotilmayotgan mahsulotlar**: 14+ kun sotilmagan — sekin, 30+ kun — o'lik;
+    chegirma qo'yish (foiz + tugash sanasi) yoki menyudan olish / qaytarish.
+- **Xodimlar** — yangi xodim yaratish, tahrirlash, ro'yxatdan qidirish, lavozim/filial bo'yicha filtrlash va xodimni o'chirish.
+  - Owner o'z hisobini o'chira olmaydi, o'z lavozimi va holatini o'zgartira olmaydi.
   - Email va telefon raqamlari takrorlanmasligi serverda tekshiriladi.
+  - **Rollar** oynasi: yangi lavozim qo'shish va o'chirish. Tizim rollari va xodimi bor rol o'chmaydi.
 - **Filiallar** — barcha filiallar kartalari: manzil, telefon, menejer, xodimlar, bugungi va haftalik tushum.
+  - "Yangi filial": nom, 3 harfli kod (takrorlanmaydi), manzil, telefon.
+  - `/branches/:id` — filial sahifasi: ma'lumot + tahrirlash / o'chirish, Kun/Hafta/Oy/Yil statistikasi va grafik,
+    filial xodimlari, so'nggi 10 buyurtma.
+  - Xodimi bor filial o'chmaydi. O'chirish yumshoq (`status: "deleted"`): buyurtmalar qoladi va hisobotda
+    "O'chirilgan filial" bo'lib ko'rinadi.
 - **Profil** — owner ma'lumotlari, tarmoq qamrovi, bugungi ko'rsatkichlar, tizim holati va tizimdan chiqish.
 
 ## Struktura
@@ -39,26 +45,24 @@ Owner/
 │   ├── components/
 │   │   ├── common/                       # Logo, PageHeader, StatCard...
 │   │   ├── layout/                       # OwnerLayout, Navbar, Sidebar
-│   │   ├── sales/                        # Monitor uslubidagi sotuv komponentlari
+│   │   ├── dashboard/                    # Dashboard bloklari, SlowProducts, DiscountModal
 │   │   └── workers/                      # WorkerFormModal, DeleteWorkerDialog
 │   ├── config/navigation.js
-│   ├── data/
-│   │   ├── menu.js                       # taomlar narxi va emoji
-│   │   └── demoSales.js                  # o'tgan 59 kun uchun demo tarix
 │   ├── features/
 │   │   ├── auth/authSlice.js             # loginOwner, logout, selectors
+│   │   ├── products/productsSlice.js     # GET /products, PATCH /products/:id
 │   │   ├── sales/salesSlice.js           # GET /orders
 │   │   └── workers/workersSlice.js       # GET/POST/DELETE /workers
 │   ├── pages/
 │   │   ├── auth/LoginPage.jsx
-│   │   ├── sales/SalesPage.jsx
+│   │   ├── dashboard/DashboardPage.jsx
 │   │   ├── workers/WorkersPage.jsx
 │   │   ├── branches/BranchesPage.jsx
 │   │   ├── profile/ProfilePage.jsx
 │   │   └── NotFoundPage.jsx
 │   ├── routes/                           # AppRoutes, ProtectedRoute, PublicRoute
 │   ├── utils/
-│   │   ├── analytics.js                  # davr, tushum, grafik hisob-kitobi
+│   │   ├── analytics.js                  # davrlar, kartalar, grafik, kassirlar, sotilmayotganlar
 │   │   ├── formatters.js
 │   │   └── workers.js
 │   ├── App.jsx
@@ -97,23 +101,24 @@ Ro'yxatdan o'tish sahifasi yo'q — bu panel faqat owner uchun.
 
 ## API bilan ishlash
 
-- `POST /auth/login` — email/parol orqali token oladi.
-- Keyingi barcha so'rovlar `Authorization: Bearer <token>` sarlavhasi bilan yuboriladi.
-- `POST /auth/logout` — sessiyani yopadi.
+- Login: `GET /workers?email=...&password=...` — faqat `role: owner` va `status: active` kiradi.
+- Chiqish faqat frontend'da sessiyani tozalaydi (json-server'da logout yo'q).
 - `GET /orders` — owner uchun barcha filiallar buyurtmalari.
 - `GET /branches` — barcha filiallar.
-- `GET /workers` — barcha xodimlar (parolsiz).
+- `GET /workers` — barcha xodimlar.
+- `GET /products` — mahsulotlar; `PATCH /products/:id` — `{ discount, discountUntil }` yoki `{ available }`.
 - `POST /workers` — yangi xodim yaratish.
 - `DELETE /workers/:id` — xodimni o'chirish.
 
-Token `localStorage`da saqlanadi, shuning uchun sahifa yangilanganda sessiya davom etadi.
+Sessiya `localStorage`da saqlanadi, shuning uchun sahifa yangilanganda davom etadi.
 
 ## Ma'lumotlar haqida
 
 - **Tushum** faqat `status: "completed"` buyurtmalar bo'yicha hisoblanadi.
 - **Mijozlar** — tanlangan davrda to'lagan noyob mijozlar soni.
-- Serverda faqat bugungi buyurtmalar borligi sababli, hafta/oy grafiklari mazmunli bo'lishi uchun `src/data/demoSales.js` o'tgan **59 kun** uchun deterministik demo sotuvlar yaratadi. Bugungi sana demo ro'yxatga kirmaydi — u API'dan olinadi.
-- Xodim qo'shish va o'chirish API orqali `Server/db.json`ga saqlanadi.
+- **Bekor qilinganlar foizi** = bekor ÷ davrdagi barcha buyurtmalar.
+- Barcha raqamlar faqat serverdagi `orders` dan hisoblanadi. Demo tarix `../sedap-server/scripts/seed-demo.mjs` bilan `db.json` ga yoziladi.
+- Xodim qo'shish va o'chirish API orqali `../sedap-server/db.json`ga saqlanadi.
 
 ## Tekshirish
 

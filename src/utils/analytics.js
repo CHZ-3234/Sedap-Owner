@@ -1,26 +1,48 @@
-import { menuByName } from '@/data/menu'
 import { formatDate } from '@/utils/formatters'
 
-// Short Uzbek weekday names (Intl 'uz-UZ' output differs between browsers).
+// Short Uzbek names (Intl 'uz-UZ' output differs between browsers).
 const WEEKDAYS = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Juma', 'Shan']
-
-export const periods = [
-  { id: 'today', label: 'Bugun' },
-  { id: 'week', label: '1 hafta' },
-  { id: 'month', label: '1 oy' },
+const MONTHS_SHORT = [
+  'Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn',
+  'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek',
 ]
 
-const DAY = 24 * 60 * 60 * 1000
-const PAID_STATUS = 'completed'
+// Calendar periods: today, this week (from Monday), this month, this year.
+export const periods = [
+  { id: 'day', label: 'Kun' },
+  { id: 'week', label: 'Hafta' },
+  { id: 'month', label: 'Oy' },
+  { id: 'year', label: 'Yil' },
+]
 
 export const periodLabels = {
-  today: 'bugun',
-  week: 'oxirgi 7 kun',
-  month: 'oxirgi 30 kun',
+  day: 'bugun',
+  week: 'shu hafta',
+  month: 'shu oy',
+  year: 'shu yil',
 }
 
+export const previousLabels = {
+  day: 'kechaga nisbatan',
+  week: "o'tgan haftaga nisbatan",
+  month: "o'tgan oyga nisbatan",
+  year: "o'tgan yilga nisbatan",
+}
+
+// Unsold product thresholds (days without a paid sale).
+export const SLOW_DAYS = 14
+export const DEAD_DAYS = 30
+// Cancel rate above this is shown in red.
+export const CANCEL_ALERT_PERCENT = 10
+
+const DAY = 24 * 60 * 60 * 1000
+
 export function isPaid(order) {
-  return String(order?.status).toLowerCase() === PAID_STATUS
+  return String(order?.status).toLowerCase() === 'completed'
+}
+
+export function isCancelled(order) {
+  return String(order?.status).toLowerCase() === 'cancelled'
 }
 
 export function orderTime(order) {
@@ -43,14 +65,14 @@ export function orderTotal(order) {
   return 0
 }
 
-export function itemCount(order) {
-  if (!Array.isArray(order?.items)) return 0
-  return order.items.reduce((sum, item) => sum + Number(item.qty || 0), 0)
-}
-
 export function matchesBranch(order, branchId) {
   if (branchId == null || branchId === 'all' || branchId === '') return true
   return Number(order.branchId) === Number(branchId)
+}
+
+export function percentChange(current, previous) {
+  if (!previous) return null
+  return ((current - previous) / previous) * 100
 }
 
 function startOfDay(date) {
@@ -59,351 +81,319 @@ function startOfDay(date) {
   return value
 }
 
-function addDays(date, amount) {
+// Start of the calendar period that contains `date`.
+export function periodStart(period, date = new Date()) {
+  const start = startOfDay(date)
+  if (period === 'week') {
+    const shift = (start.getDay() + 6) % 7 // Monday = 0
+    start.setDate(start.getDate() - shift)
+  }
+  if (period === 'month') start.setDate(1)
+  if (period === 'year') start.setMonth(0, 1)
+  return start
+}
+
+function shiftPeriod(period, date, amount) {
   const value = new Date(date)
-  value.setDate(value.getDate() + amount)
+  if (period === 'day') value.setDate(value.getDate() + amount)
+  if (period === 'week') value.setDate(value.getDate() + 7 * amount)
+  if (period === 'month') value.setMonth(value.getMonth() + amount)
+  if (period === 'year') value.setFullYear(value.getFullYear() + amount)
   return value
 }
 
+// Current period: from its calendar start until now.
 export function getPeriodRange(period, now = new Date()) {
-  const start = startOfDay(now)
-  if (period === 'week') start.setDate(start.getDate() - 6)
-  if (period === 'month') start.setDate(start.getDate() - 29)
-
-  return { from: start.getTime(), to: now.getTime() }
+  return { from: periodStart(period, now).getTime(), to: now.getTime() }
 }
 
+// Previous period, cut at the same elapsed time so a half-finished day or
+// month is compared fairly (e.g. this Monday 15:00 vs last Monday 15:00).
 export function getPreviousPeriodRange(period, now = new Date()) {
-  const current = getPeriodRange(period, now)
-  const boundary = new Date(current.from)
+  const start = periodStart(period, now)
+  const previousStart = shiftPeriod(period, start, -1)
+  const elapsed = now.getTime() - start.getTime()
 
-  if (period === 'today') {
-    return { from: boundary.getTime() - DAY, to: boundary.getTime() }
+  return {
+    from: previousStart.getTime(),
+    to: Math.min(previousStart.getTime() + elapsed, start.getTime()),
   }
-
-  if (period === 'week') {
-    return { from: boundary.getTime() - 7 * DAY, to: boundary.getTime() }
-  }
-
-  return { from: boundary.getTime() - 30 * DAY, to: boundary.getTime() }
 }
 
-export function percentChange(current, previous) {
-  if (!previous) return null
-  return ((current - previous) / previous) * 100
+function inRange(order, range, branchId) {
+  const time = orderTime(order)
+  if (time == null || time < range.from || time >= range.to) return false
+  return matchesBranch(order, branchId)
 }
 
 function summarize(orders, range, branchId) {
-  const scoped = orders.filter((order) => {
-    const time = orderTime(order)
-    if (time == null || time < range.from || time >= range.to) return false
-    return matchesBranch(order, branchId)
-  })
-
+  const scoped = orders.filter((order) => inRange(order, range, branchId))
   const paid = scoped.filter(isPaid)
+  const cancelled = scoped.filter(isCancelled)
   const revenue = paid.reduce((sum, order) => sum + orderTotal(order), 0)
-  const customers = new Set(
-    paid.map((order) => order.customerName?.trim() || String(order.id)),
-  ).size
 
   return {
     revenue,
-    orders: paid.length,
-    customers,
+    orders: scoped.length,
+    paidOrders: paid.length,
+    cancelled: cancelled.length,
+    cancelledAmount: cancelled.reduce((sum, order) => sum + orderTotal(order), 0),
+    cancelRate: scoped.length ? (cancelled.length / scoped.length) * 100 : 0,
     average: paid.length ? revenue / paid.length : 0,
-    allOrders: scoped.length,
+    customers: new Set(
+      paid.map((order) => order.customerName?.trim() || String(order.id)),
+    ).size,
     paid,
   }
 }
 
-function averageRating(paidOrders) {
-  const rated = paidOrders.filter((order) => Number(order.rating) > 0)
-  if (!rated.length) return null
-  return (
-    rated.reduce((sum, order) => sum + Number(order.rating), 0) / rated.length
-  )
+// Chart buckets: day -> hours, week/month -> days, year -> months.
+function chartBuckets(period, now) {
+  const start = periodStart(period, now)
+  const buckets = []
+
+  if (period === 'day') {
+    for (let hour = 9; hour <= 22; hour += 1) {
+      const from = new Date(start)
+      from.setHours(hour)
+      const to = new Date(start)
+      to.setHours(hour + 1)
+      const hh = String(hour).padStart(2, '0')
+      buckets.push({
+        key: `h-${hour}`,
+        from,
+        to,
+        label: hh,
+        fullLabel: `${hh}:00 – ${String(hour + 1).padStart(2, '0')}:00`,
+        showLabel: (hour - 9) % 3 === 0,
+      })
+    }
+    return buckets
+  }
+
+  if (period === 'year') {
+    for (let month = 0; month < 12; month += 1) {
+      const from = new Date(start.getFullYear(), month, 1)
+      const to = new Date(start.getFullYear(), month + 1, 1)
+      buckets.push({
+        key: `m-${month}`,
+        from,
+        to,
+        label: MONTHS_SHORT[month],
+        fullLabel: `${MONTHS_SHORT[month]} ${start.getFullYear()}`,
+        showLabel: true,
+      })
+    }
+    return buckets
+  }
+
+  const end = shiftPeriod(period, start, 1)
+  for (let day = new Date(start), index = 0; day < end; index += 1) {
+    const next = new Date(day)
+    next.setDate(next.getDate() + 1)
+    buckets.push({
+      key: day.toISOString(),
+      from: new Date(day),
+      to: next,
+      label: period === 'week' ? WEEKDAYS[day.getDay()] : String(day.getDate()),
+      fullLabel: `${WEEKDAYS[day.getDay()]}, ${formatDate(day, { short: true, noYear: true })}`,
+      showLabel: period === 'week' || index % 5 === 0,
+    })
+    day = next
+  }
+  return buckets
 }
 
 export function buildChart(orders, { period, branchId, now = new Date() }) {
-  const paid = orders.filter(isPaid)
-
-  if (period === 'today') {
-    const buckets = []
-
-    for (let hour = 8; hour <= 22; hour += 1) {
-      const start = new Date(now)
-      start.setHours(hour, 0, 0, 0)
-      const end = new Date(now)
-      end.setHours(hour + 1, 0, 0, 0)
-
-      const value = paid
-        .filter((order) => {
-          const time = orderTime(order)
-          return (
-            time != null &&
-            time >= start.getTime() &&
-            time < end.getTime() &&
-            matchesBranch(order, branchId)
-          )
-        })
-        .reduce((sum, order) => sum + orderTotal(order), 0)
-
-      buckets.push({
-        key: `h-${hour}`,
-        label: String(hour).padStart(2, '0'),
-        fullLabel: `${String(hour).padStart(2, '0')}:00 – ${String(
-          hour + 1,
-        ).padStart(2, '0')}:00`,
-        value,
-        showLabel: (hour - 8) % 3 === 0,
-      })
+  const buckets = chartBuckets(period, now).map((bucket) => {
+    const scoped = orders.filter((order) =>
+      inRange(order, { from: bucket.from.getTime(), to: bucket.to.getTime() }, branchId),
+    )
+    return {
+      key: bucket.key,
+      label: bucket.label,
+      fullLabel: bucket.fullLabel,
+      showLabel: bucket.showLabel,
+      future: bucket.from.getTime() > now.getTime(),
+      value: scoped.filter(isPaid).reduce((sum, order) => sum + orderTotal(order), 0),
+      cancelled: scoped.filter(isCancelled).length,
     }
+  })
 
-    return finishChart(buckets)
-  }
-
-  const days = period === 'week' ? 7 : 30
-  const start = startOfDay(now)
-  start.setDate(start.getDate() - (days - 1))
-
-  const buckets = []
-
-  for (let index = 0; index < days; index += 1) {
-    const day = addDays(start, index)
-    const dayEnd = addDays(day, 1)
-
-    const value = paid
-      .filter((order) => {
-        const time = orderTime(order)
-        return (
-          time != null &&
-          time >= day.getTime() &&
-          time < dayEnd.getTime() &&
-          matchesBranch(order, branchId)
-        )
-      })
-      .reduce((sum, order) => sum + orderTotal(order), 0)
-
-    buckets.push({
-      key: day.toISOString(),
-      label:
-        period === 'week'
-          ? WEEKDAYS[day.getDay()]
-          : String(day.getDate()).padStart(2, '0'),
-      fullLabel: `${WEEKDAYS[day.getDay()]}, ${formatDate(day, { short: true, noYear: true })}`,
-      value,
-      showLabel: period === 'week' ? true : index % 5 === 0 || index === days - 1,
-    })
-  }
-
-  return finishChart(buckets)
-}
-
-function finishChart(buckets) {
   const max = Math.max(0, ...buckets.map((bucket) => bucket.value))
-  const total = buckets.reduce((sum, bucket) => sum + bucket.value, 0)
-
   return {
     buckets: buckets.map((bucket) => ({
       ...bucket,
       percent: max ? Math.max(3, (bucket.value / max) * 100) : 0,
     })),
     max,
-    total,
+    total: buckets.reduce((sum, bucket) => sum + bucket.value, 0),
   }
 }
 
-export function buildBranchBreakdown(
-  orders,
-  branches,
-  { period, branchId, now = new Date() },
-) {
-  const range = getPeriodRange(period, now)
-  const scoped = orders.filter((order) => {
-    const time = orderTime(order)
-    if (time == null || time < range.from || time >= range.to) return false
-    if (!isPaid(order)) return false
-    return matchesBranch(order, branchId)
-  })
+function groupStats(orders) {
+  const paid = orders.filter(isPaid)
+  const cancelled = orders.filter(isCancelled).length
+  return {
+    orders: orders.length,
+    revenue: paid.reduce((sum, order) => sum + orderTotal(order), 0),
+    cancelled,
+    cancelRate: orders.length ? (cancelled / orders.length) * 100 : 0,
+  }
+}
 
-  const visible = branches.filter(
-    (branch) =>
-      branchId == null ||
-      branchId === 'all' ||
-      branchId === '' ||
-      Number(branch.id) === Number(branchId),
-  )
-  const rows = visible.map((branch) => {
-    const branchOrders = scoped.filter(
-      (order) => Number(order.branchId) === Number(branch.id),
-    )
-
-    return {
+export function buildBranchRanking(orders, branches, { range, branchId }) {
+  const scoped = orders.filter((order) => inRange(order, range, branchId))
+  const rows = branches
+    .filter((branch) => matchesBranch({ branchId: branch.id }, branchId))
+    .map((branch) => ({
       id: branch.id,
       name: branch.name,
       code: branch.code,
-      revenue: branchOrders.reduce(
-        (sum, order) => sum + orderTotal(order),
-        0,
+      ...groupStats(
+        scoped.filter((order) => Number(order.branchId) === Number(branch.id)),
       ),
-      orders: branchOrders.length,
-    }
-  })
+    }))
+
+  // Orders of deleted branches stay in history as one "deleted branch" row.
+  const known = new Set(branches.map((branch) => Number(branch.id)))
+  const orphan = scoped.filter((order) => !known.has(Number(order.branchId)))
+  if (orphan.length > 0 && (branchId == null || branchId === 'all' || branchId === '')) {
+    rows.push({ id: 'deleted', name: "O'chirilgan filial", code: '—', ...groupStats(orphan) })
+  }
 
   const total = rows.reduce((sum, row) => sum + row.revenue, 0)
-
   return rows
-    .map((row) => ({
-      ...row,
-      share: total ? (row.revenue / total) * 100 : 0,
-    }))
+    .map((row) => ({ ...row, share: total ? (row.revenue / total) * 100 : 0 }))
     .sort((a, b) => b.revenue - a.revenue)
 }
 
-export function buildTopProducts(
-  orders,
-  { period, branchId, now = new Date(), limit = 5 },
-) {
-  const range = getPeriodRange(period, now)
+export function buildCashierBreakdown(orders, workers, { range, branchId }) {
+  const scoped = orders.filter((order) => inRange(order, range, branchId))
+  const byId = new Map(workers.map((worker) => [Number(worker.id), worker]))
+  const ids = [...new Set(scoped.map((order) => Number(order.cashierId)))]
+
+  return ids
+    .map((id) => {
+      const worker = byId.get(id)
+      return {
+        id,
+        name: worker?.fullName || `Kassir #${id}`,
+        branchId: worker?.branchId ?? null,
+        active: worker ? worker.status === 'active' : false,
+        ...groupStats(scoped.filter((order) => Number(order.cashierId) === id)),
+      }
+    })
+    .sort((a, b) => b.revenue - a.revenue)
+}
+
+function itemKey(item) {
+  return item.productId != null
+    ? `id-${item.productId}`
+    : `name-${String(item.name || '').toLowerCase()}`
+}
+
+export function buildTopProducts(orders, { range, branchId, limit = 5 }) {
   const totals = new Map()
 
-  orders.forEach((order) => {
-    const time = orderTime(order)
-    if (
-      time == null ||
-      time < range.from ||
-      time >= range.to ||
-      !isPaid(order) ||
-      !matchesBranch(order, branchId) ||
-      !Array.isArray(order.items)
-    ) {
-      return
-    }
-
-    order.items.forEach((item) => {
-      const key = String(item.name || '').toLowerCase()
-      if (!key) return
-
-      const existing = totals.get(key) || {
-        name: item.name,
-        emoji: menuByName[key]?.emoji || '🍽️',
-        quantity: 0,
-        revenue: 0,
-      }
-
-      existing.quantity += Number(item.qty || 0)
-      existing.revenue += Number(item.qty || 0) * Number(item.price || 0)
-      totals.set(key, existing)
+  orders
+    .filter((order) => isPaid(order) && inRange(order, range, branchId))
+    .forEach((order) => {
+      ;(order.items || []).forEach((item) => {
+        const key = itemKey(item)
+        const row = totals.get(key) || { key, name: item.name, quantity: 0, revenue: 0 }
+        row.quantity += Number(item.qty || 0)
+        row.revenue += Number(item.qty || 0) * Number(item.price || 0)
+        totals.set(key, row)
+      })
     })
-  })
 
   const rows = [...totals.values()].sort(
     (a, b) => b.quantity - a.quantity || b.revenue - a.revenue,
   )
-
-  const topQuantity = rows[0]?.quantity || 0
+  const top = rows[0]?.quantity || 0
 
   return rows.slice(0, limit).map((row) => ({
     ...row,
-    percent: topQuantity ? (row.quantity / topQuantity) * 100 : 0,
+    percent: top ? (row.quantity / top) * 100 : 0,
   }))
 }
 
-export function buildRecentOrders(
-  orders,
-  { period, branchId, now = new Date(), limit = 8 },
-) {
-  const range = getPeriodRange(period, now)
-
-  return orders
-    .filter((order) => {
-      const time = orderTime(order)
-      return (
-        time != null &&
-        time >= range.from &&
-        time < range.to &&
-        matchesBranch(order, branchId)
-      )
-    })
-    .sort((a, b) => orderTime(b) - orderTime(a))
-    .slice(0, limit)
+export function hasActiveDiscount(product, now = new Date()) {
+  if (!(Number(product?.discount) > 0)) return false
+  if (!product.discountUntil) return true
+  // discountUntil is a date (YYYY-MM-DD) and is valid until the end of that day.
+  return new Date(`${product.discountUntil}T23:59:59`).getTime() >= now.getTime()
 }
 
+export function discountedPrice(product) {
+  return Math.round((product.price * (100 - Number(product.discount))) / 100)
+}
+
+// Products without a paid sale for SLOW_DAYS+ days, all branches together.
+export function buildSlowProducts(orders, products, now = new Date()) {
+  const lastSold = new Map()
+
+  orders.filter(isPaid).forEach((order) => {
+    const time = orderTime(order)
+    if (time == null) return
+    ;(order.items || []).forEach((item) => {
+      const product = products.find((p) =>
+        item.productId != null
+          ? Number(p.id) === Number(item.productId)
+          : p.name.toLowerCase() === String(item.name || '').toLowerCase(),
+      )
+      if (!product) return
+      lastSold.set(product.id, Math.max(lastSold.get(product.id) || 0, time))
+    })
+  })
+
+  return products
+    .map((product) => {
+      const last = lastSold.get(product.id) || null
+      const days = last ? Math.floor((now.getTime() - last) / DAY) : null
+      return {
+        ...product,
+        lastSoldAt: last ? new Date(last).toISOString() : null,
+        daysUnsold: days,
+        level: days == null || days >= DEAD_DAYS ? 'dead' : 'slow',
+        discountActive: hasActiveDiscount(product, now),
+      }
+    })
+    .filter((product) => product.daysUnsold == null || product.daysUnsold >= SLOW_DAYS)
+    .sort((a, b) => (b.daysUnsold ?? Infinity) - (a.daysUnsold ?? Infinity))
+}
+
+// Used by Sidebar, Branches and Profile pages.
 export function buildTodayHighlights(orders, { branchId, now = new Date() }) {
-  const range = getPeriodRange('today', now)
-  const summary = summarize(orders, range, branchId)
-  const yesterday = summarize(
-    orders,
-    getPreviousPeriodRange('today', now),
-    branchId,
-  )
-
-  const hourly = []
-  for (let hour = 8; hour <= 22; hour += 1) {
-    const total = summary.paid
-      .filter((order) => new Date(order.orderedAt).getHours() === hour)
-      .reduce((sum, order) => sum + orderTotal(order), 0)
-    hourly.push({ hour, total })
-  }
-
-  const peak = hourly.reduce(
-    (best, item) => (item.total > best.total ? item : best),
-    { hour: null, total: 0 },
-  )
-
-  return {
-    ...summary,
-    rating: averageRating(summary.paid),
-    peakHour: peak.total > 0 ? peak.hour : null,
-    peakTotal: peak.total,
-    revenueChange: percentChange(summary.revenue, yesterday.revenue),
-    customersChange: percentChange(summary.customers, yesterday.customers),
-  }
+  const summary = summarize(orders, getPeriodRange('day', now), branchId)
+  return { ...summary, orders: summary.paidOrders }
 }
 
 export function buildAnalytics({
   orders,
-  branches,
+  branches = [],
+  workers = [],
   period,
   branchId,
   now = new Date(),
 }) {
   const range = getPeriodRange(period, now)
-  const previousRange = getPreviousPeriodRange(period, now)
-
   const current = summarize(orders, range, branchId)
-  const previous = summarize(orders, previousRange, branchId)
+  const previous = summarize(orders, getPreviousPeriodRange(period, now), branchId)
 
   return {
     range,
-    summary: {
-      revenue: current.revenue,
-      orders: current.orders,
-      customers: current.customers,
-      average: current.average,
-      allOrders: current.allOrders,
-      rating: averageRating(current.paid),
-    },
+    summary: current,
     changes: {
       revenue: percentChange(current.revenue, previous.revenue),
       orders: percentChange(current.orders, previous.orders),
-      customers: percentChange(current.customers, previous.customers),
+      cancelled: percentChange(current.cancelled, previous.cancelled),
       average: percentChange(current.average, previous.average),
     },
-    previous: {
-      revenue: previous.revenue,
-      orders: previous.orders,
-      customers: previous.customers,
-      average: previous.average,
-    },
     chart: buildChart(orders, { period, branchId, now }),
-    branches: buildBranchBreakdown(orders, branches, {
-      period,
-      branchId,
-      now,
-    }),
-    topProducts: buildTopProducts(orders, { period, branchId, now }),
-    recent: buildRecentOrders(orders, { period, branchId, now }),
-    today: buildTodayHighlights(orders, { branchId, now }),
+    branches: buildBranchRanking(orders, branches, { range, branchId }),
+    cashiers: buildCashierBreakdown(orders, workers, { range, branchId }),
+    topProducts: buildTopProducts(orders, { range, branchId }),
   }
 }

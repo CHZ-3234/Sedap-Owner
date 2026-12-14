@@ -1,6 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import api from '@/api/client'
-import { createDemoSales } from '@/data/demoSales'
 
 export const fetchSales = createAsyncThunk(
   'sales/fetchSales',
@@ -10,7 +9,7 @@ export const fetchSales = createAsyncThunk(
       const apiOrders = Array.isArray(data) ? data : []
 
       return {
-        orders: [...apiOrders, ...createDemoSales()],
+        orders: apiOrders,
         fetchedAt: new Date().toISOString(),
       }
     } catch (error) {
@@ -29,10 +28,11 @@ export const fetchSales = createAsyncThunk(
       )
     }
   },
+  { condition: (_, { getState }) => getState().sales.status !== 'loading' },
 )
 
 const initialState = {
-  orders: createDemoSales(),
+  orders: [],
   status: 'idle',
   error: null,
   fetchedAt: null,

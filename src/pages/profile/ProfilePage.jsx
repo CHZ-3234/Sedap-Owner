@@ -43,7 +43,7 @@ import {
   getInitials,
   roleLabels,
 } from '@/utils/formatters'
-import { workerRoleStyles } from '@/utils/workers'
+import useRoles from '@/hooks/useRoles'
 
 function InfoRow({ icon: Icon, label, value }) {
   return (
@@ -70,6 +70,7 @@ export default function ProfilePage() {
   const workersStatus = useSelector(selectWorkersState).status
   const { status, fetchedAt } = useSelector(selectSales)
   const handleLogout = useLogout()
+  const { label: roleLabel, style: roleStyle } = useRoles()
 
   const today = useMemo(() => buildTodayHighlights(orders, {}), [orders])
 
@@ -364,10 +365,10 @@ export default function ProfilePage() {
           <span
             key={role}
             className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider ${
-              workerRoleStyles[role] || workerRoleStyles.cashier
+              roleStyle(role)
             }`}
           >
-            {roleLabels[role] || role}: {count}
+            {roleLabel(role)}: {count}
           </span>
         ))}
       </div>

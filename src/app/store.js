@@ -11,6 +11,8 @@ import {
   persistStore,
 } from 'redux-persist'
 import authReducer from '@/features/auth/authSlice'
+import productsReducer from '@/features/products/productsSlice'
+import rolesReducer from '@/features/roles/rolesSlice'
 import salesReducer from '@/features/sales/salesSlice'
 import workersReducer from '@/features/workers/workersSlice'
 
@@ -38,6 +40,8 @@ const rootReducer = combineReducers({
   auth: authReducer,
   workers: workersReducer,
   sales: salesReducer,
+  products: productsReducer,
+  roles: rolesReducer,
 })
 
 const persistConfig = {
