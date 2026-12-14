@@ -37,7 +37,7 @@ import {
   workerStatusMeta,
 } from '@/utils/workers'
 
-const roleOrder = ['owner', 'manager', 'cashier', 'cook', 'courier']
+const roleOrder = ['owner', 'manager', 'cashier', 'cooker', 'courier']
 
 export default function WorkersPage() {
   const dispatch = useDispatch()
@@ -93,7 +93,7 @@ export default function WorkersPage() {
       {
         label: 'Oshpaz va kuryer',
         value: workers.filter(
-          (worker) => worker.role === 'cook' || worker.role === 'courier',
+          (worker) => worker.role === 'cooker' || worker.role === 'courier',
         ).length,
         hint: 'Oshxona va yetkazish',
         icon: FiCheckCircle,

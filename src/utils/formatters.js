@@ -2,7 +2,7 @@ export const roleLabels = {
   owner: 'Owner',
   manager: 'Menejer',
   cashier: 'Kassir',
-  cook: 'Oshpaz',
+  cooker: 'Oshpaz',
   courier: 'Kuryer',
 }
 
@@ -55,46 +55,46 @@ export function getInitials(fullName = '') {
     .toUpperCase()
 }
 
-export function formatDate(value, options = {}) {
-  if (!value) return '—'
+const MONTHS = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+]
 
+const pad = (n) => String(n).padStart(2, '0')
+
+function toDate(value) {
+  if (!value) return null
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
+  return Number.isNaN(date.getTime()) ? null : date
+}
 
-  const months = [
-    'yanvar',
-    'fevral',
-    'mart',
-    'aprel',
-    'may',
-    'iyun',
-    'iyul',
-    'avgust',
-    'sentabr',
-    'oktabr',
-    'noyabr',
-    'dekabr',
-  ]
-  const day = date.getDate()
-  const month = months[date.getMonth()]
-  const shortMonth = month.slice(0, 3)
+// Browsers format 'uz-UZ' months as "M12", so month names are built by hand.
+export function formatDate(value, options = {}) {
+  const date = toDate(value)
+  if (!date) return '—'
 
-  return `${day} ${options.short ? shortMonth : month}, ${date.getFullYear()}`
+  const month = MONTHS[date.getMonth()]
+  const monthLabel = options.short ? month.slice(0, 3) : month
+
+  if (options.noYear) return `${date.getDate()} ${monthLabel}`
+  return `${date.getDate()} ${monthLabel}, ${date.getFullYear()}`
 }
 
 export function formatDateTime(value) {
-  if (!value) return '—'
+  const date = toDate(value)
+  if (!date) return '—'
 
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-
-  return date.toLocaleString('uz-UZ', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+  return `${formatDate(date, { short: true, noYear: true })}, ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 export function formatTime(value) {

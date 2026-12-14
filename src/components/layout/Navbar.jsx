@@ -12,7 +12,7 @@ import {
 import Logo from '@/components/common/Logo'
 import { selectUser } from '@/features/auth/authSlice'
 import useLogout from '@/hooks/useLogout'
-import { getInitials, roleLabels } from '@/utils/formatters'
+import { formatDate, getInitials, roleLabels } from '@/utils/formatters'
 
 const initialNow = new Date()
 
@@ -34,7 +34,7 @@ function Clock() {
         })}
       </p>
       <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/40">
-        {now.toLocaleDateString('uz-UZ', { day: '2-digit', month: 'short' })}
+        {formatDate(now, { short: true, noYear: true })}
       </p>
     </div>
   )

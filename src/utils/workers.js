@@ -1,7 +1,7 @@
 export const workerRoles = [
   { id: 'manager', label: 'Menejer' },
   { id: 'cashier', label: 'Kassir' },
-  { id: 'cook', label: 'Oshpaz' },
+  { id: 'cooker', label: 'Oshpaz' },
   { id: 'courier', label: 'Kuryer' },
 ]
 
@@ -9,7 +9,7 @@ export const workerRoleStyles = {
   owner: 'bg-primary/10 text-primary',
   manager: 'bg-info/10 text-info',
   cashier: 'bg-success/10 text-success',
-  cook: 'bg-warning/15 text-warning',
+  cooker: 'bg-warning/15 text-warning',
   courier: 'bg-secondary/15 text-secondary-content',
 }
 

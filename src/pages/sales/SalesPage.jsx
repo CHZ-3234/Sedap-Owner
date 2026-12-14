@@ -28,13 +28,9 @@ import {
 } from '@/features/sales/salesSlice'
 import { selectBranches } from '@/features/workers/workersSlice'
 import { buildAnalytics, periodLabels } from '@/utils/analytics'
-import { formatSum } from '@/utils/formatters'
+import { formatDate, formatSum } from '@/utils/formatters'
 
-const today = new Date().toLocaleDateString('uz-UZ', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-})
+const today = formatDate(new Date())
 
 export default function SalesPage() {
   const dispatch = useDispatch()

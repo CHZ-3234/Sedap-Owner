@@ -1,4 +1,8 @@
 import { menuByName } from '@/data/menu'
+import { formatDate } from '@/utils/formatters'
+
+// Short Uzbek weekday names (Intl 'uz-UZ' output differs between browsers).
+const WEEKDAYS = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Juma', 'Shan']
 
 export const periods = [
   { id: 'today', label: 'Bugun' },
@@ -184,13 +188,9 @@ export function buildChart(orders, { period, branchId, now = new Date() }) {
       key: day.toISOString(),
       label:
         period === 'week'
-          ? day.toLocaleDateString('uz-UZ', { weekday: 'short' })
+          ? WEEKDAYS[day.getDay()]
           : String(day.getDate()).padStart(2, '0'),
-      fullLabel: day.toLocaleDateString('uz-UZ', {
-        weekday: 'short',
-        day: '2-digit',
-        month: 'short',
-      }),
+      fullLabel: `${WEEKDAYS[day.getDay()]}, ${formatDate(day, { short: true, noYear: true })}`,
       value,
       showLabel: period === 'week' ? true : index % 5 === 0 || index === days - 1,
     })

@@ -270,7 +270,7 @@ export default function BranchesPage() {
                   <div className="flex items-center gap-2.5 rounded-field bg-base-200/50 px-3 py-2.5 text-xs">
                     <FiCalendar className="size-3.5 shrink-0 text-base-content/35" />
                     <span className="font-semibold text-base-content/60">
-                      Ochilgan: {formatDate(branch.openedAt)}
+                      Ochilgan: {formatDate(branch.openedAt || branch.createdAt)}
                     </span>
                   </div>
                 </div>

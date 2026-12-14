@@ -2,7 +2,6 @@ import { useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
-import api from '@/api/client'
 import { logout } from '@/features/auth/authSlice'
 
 export default function useLogout() {
@@ -10,12 +9,7 @@ export default function useLogout() {
   const navigate = useNavigate()
 
   return useCallback(async () => {
-    try {
-      await api.post('/auth/logout')
-    } catch {
-      // Sessiya allaqachon yopilgan bo'lishi mumkin.
-    }
-
+    // json-server has no logout endpoint: clear the session on the client only.
     dispatch(logout())
     toast.success('Tizimdan chiqdingiz')
     navigate('/login', { replace: true })

@@ -28,26 +28,21 @@ export const loginOwner = createAsyncThunk(
   'auth/loginOwner',
   async ({ email, password }, { rejectWithValue }) => {
     try {
-      const { data } = await api.post('/auth/login', {
-        email: email.trim().toLowerCase(),
-        password,
+      // Plain json-server: find the worker by email + password.
+      const { data } = await api.get('/workers', {
+        params: { email: email.trim().toLowerCase(), password },
       })
 
-      const worker = data?.user
+      const found = data?.[0]
 
-      if (!worker) {
+      if (!found) {
         return rejectWithValue("Email yoki parol noto'g'ri")
       }
 
-      if (worker.role !== 'owner') {
-        api
-          .post(
-            '/auth/logout',
-            {},
-            { headers: { Authorization: `Bearer ${data.token}` } },
-          )
-          .catch(() => {})
+      // Never keep the password in the client state.
+      const { password: _password, ...worker } = found
 
+      if (worker.role !== 'owner') {
         return rejectWithValue(
           "Bu panel faqat owner uchun. Xodimlar o'z panelidan foydalanishi kerak.",
         )
@@ -59,11 +54,13 @@ export const loginOwner = createAsyncThunk(
         )
       }
 
-      setToken(data.token)
+      // json-server has no tokens; keep a simple session marker.
+      const token = `owner-${worker.id}`
+      setToken(token)
 
       return {
         user: worker,
-        token: data.token,
+        token,
       }
     } catch (error) {
       return rejectWithValue(mapLoginError(error))

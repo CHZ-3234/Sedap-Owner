@@ -8,14 +8,11 @@ import {
 import {
   formatCompactSum,
   formatPercent,
+  formatDate,
   formatSum,
 } from '@/utils/formatters'
 
-const todayLabel = new Date().toLocaleDateString('uz-UZ', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-})
+const todayLabel = formatDate(new Date())
 
 const miniStats = [
   {
