@@ -21,6 +21,18 @@ export const fetchProducts = createAsyncThunk(
   { condition: (_, { getState }) => getState().products.status !== 'loading' },
 )
 
+export const fetchCategories = createAsyncThunk(
+  'products/fetchCategories',
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await api.get('/categories')
+      return Array.isArray(data) ? data : []
+    } catch (error) {
+      return rejectWithValue(errorMessage(error, "Kategoriyalarni olib bo'lmadi"))
+    }
+  },
+)
+
 // PATCH only the given fields: { discount, discountUntil } or { available }.
 export const updateProduct = createAsyncThunk(
   'products/updateProduct',
@@ -36,6 +48,7 @@ export const updateProduct = createAsyncThunk(
 
 const initialState = {
   items: [],
+  categories: [],
   status: 'idle',
   error: null,
   savingId: null,
@@ -59,6 +72,9 @@ const productsSlice = createSlice({
         state.status = 'failed'
         state.error = action.payload
       })
+      .addCase(fetchCategories.fulfilled, (state, action) => {
+        state.categories = action.payload
+      })
       .addCase(updateProduct.pending, (state, action) => {
         state.savingId = action.meta.arg.id
       })
@@ -77,4 +93,5 @@ const productsSlice = createSlice({
 export default productsSlice.reducer
 
 export const selectProducts = (state) => state.products.items
+export const selectCategories = (state) => state.products.categories
 export const selectProductsState = (state) => state.products

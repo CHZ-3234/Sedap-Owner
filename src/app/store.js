@@ -10,9 +10,12 @@ import {
   persistReducer,
   persistStore,
 } from 'redux-persist'
+import attendanceReducer from '@/features/attendance/attendanceSlice'
 import authReducer from '@/features/auth/authSlice'
+import payrollReducer from '@/features/payroll/payrollSlice'
 import productsReducer from '@/features/products/productsSlice'
 import rolesReducer from '@/features/roles/rolesSlice'
+import settingsReducer from '@/features/settings/settingsSlice'
 import salesReducer from '@/features/sales/salesSlice'
 import workersReducer from '@/features/workers/workersSlice'
 
@@ -42,6 +45,9 @@ const rootReducer = combineReducers({
   sales: salesReducer,
   products: productsReducer,
   roles: rolesReducer,
+  settings: settingsReducer,
+  attendance: attendanceReducer,
+  payroll: payrollReducer,
 })
 
 const persistConfig = {

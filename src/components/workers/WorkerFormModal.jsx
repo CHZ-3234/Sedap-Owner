@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useState } from 'react'
+import { scheduleLabels, dateKey } from '@/utils/schedule'
 import {
   FiCheck,
   FiEdit2,
@@ -21,6 +22,9 @@ const emptyForm = {
   password: '',
   role: 'cashier',
   branchId: '',
+  salary: '',
+  schedule: 'daily',
+  shiftStartDate: '',
 }
 
 function generatePassword() {
@@ -56,9 +60,13 @@ export default function WorkerFormModal({
           role: worker.role,
           branchId: worker.branchId != null ? String(worker.branchId) : '',
           status: worker.status || 'active',
+          salary: worker.salary ? String(worker.salary) : '',
+          schedule: worker.schedule || 'daily',
+          shiftStartDate: worker.shiftStartDate || '',
         }
       : {
           ...emptyForm,
+          shiftStartDate: dateKey(new Date()),
           branchId: branches[0] ? String(branches[0].id) : '',
         },
   )
@@ -108,6 +116,23 @@ export default function WorkerFormModal({
       return
     }
 
+    const salary = Number(form.salary)
+    if (!isOwner && (!Number.isFinite(salary) || salary < 0 || salary > 100000000)) {
+      setFormError("Oylik 0 dan 100 000 000 so'mgacha bo'lishi kerak.")
+      return
+    }
+    if (!isOwner && form.schedule === '2/2' && !form.shiftStartDate) {
+      setFormError("2/2 jadval uchun smena boshlanadigan sanani tanlang.")
+      return
+    }
+    const pay = isOwner
+      ? {}
+      : {
+          salary,
+          schedule: form.schedule,
+          shiftStartDate: form.schedule === '2/2' ? form.shiftStartDate : null,
+        }
+
     if (editing) {
       onSubmit(
         isOwner
@@ -119,6 +144,7 @@ export default function WorkerFormModal({
               role: form.role,
               branchId: Number(form.branchId),
               status: form.status,
+              ...pay,
             },
       )
       return
@@ -131,6 +157,7 @@ export default function WorkerFormModal({
       password: form.password,
       role: form.role,
       branchId: Number(form.branchId),
+      ...pay,
     })
   }
 
@@ -344,6 +371,60 @@ export default function WorkerFormModal({
                   </select>
                 </div>
               </div>
+            )}
+
+            {!isOwner && (
+              <>
+                <div>
+                  <label htmlFor="worker-salary" className="field-label">
+                    Oylik (so'm)
+                  </label>
+                  <input
+                    id="worker-salary"
+                    name="salary"
+                    type="number"
+                    min="0"
+                    step="50000"
+                    value={form.salary}
+                    onChange={handleChange}
+                    placeholder="Masalan: 4500000"
+                    className="input w-full text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="worker-schedule" className="field-label">
+                    Ish jadvali
+                  </label>
+                  <select
+                    id="worker-schedule"
+                    name="schedule"
+                    value={form.schedule}
+                    onChange={handleChange}
+                    className="select w-full border-base-300 text-sm font-semibold"
+                  >
+                    {Object.entries(scheduleLabels).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {form.schedule === '2/2' && (
+                  <div className="sm:col-span-2">
+                    <label htmlFor="worker-shift-start" className="field-label">
+                      Smena boshlanadigan sana (shu kundan 2 kun ish, 2 kun dam)
+                    </label>
+                    <input
+                      id="worker-shift-start"
+                      name="shiftStartDate"
+                      type="date"
+                      value={form.shiftStartDate}
+                      onChange={handleChange}
+                      className="input w-full text-sm"
+                    />
+                  </div>
+                )}
+              </>
             )}
 
             {formError && (

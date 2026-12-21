@@ -26,7 +26,7 @@ import {
   deleteBranch,
   fetchDirectory,
   selectBranches,
-  selectWorkers,
+  selectLiveWorkers,
   selectWorkersState,
   updateBranch,
 } from '@/features/workers/workersSlice'
@@ -66,7 +66,7 @@ export default function BranchDetailPage() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const branches = useSelector(selectBranches)
-  const workers = useSelector(selectWorkers)
+  const workers = useSelector(selectLiveWorkers)
   const orders = useSelector(selectOrders)
   const { status: directoryStatus } = useSelector(selectWorkersState)
   const { label: roleLabel, style: roleStyle } = useRoles()

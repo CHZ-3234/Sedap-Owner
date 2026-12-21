@@ -26,7 +26,7 @@ import {
   createBranch,
   fetchDirectory,
   selectBranches,
-  selectWorkers,
+  selectLiveWorkers,
   selectWorkersState,
 } from '@/features/workers/workersSlice'
 import { buildAnalytics, buildTodayHighlights } from '@/utils/analytics'
@@ -41,7 +41,7 @@ import useRoles from '@/hooks/useRoles'
 export default function BranchesPage() {
   const dispatch = useDispatch()
   const branches = useSelector(selectBranches)
-  const workers = useSelector(selectWorkers)
+  const workers = useSelector(selectLiveWorkers)
   const workersStatus = useSelector(selectWorkersState).status
   const orders = useSelector(selectOrders)
   const { status, error } = useSelector(selectSales)

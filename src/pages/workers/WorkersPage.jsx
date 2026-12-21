@@ -29,7 +29,7 @@ import {
   deleteWorker,
   fetchDirectory,
   selectBranches,
-  selectWorkers,
+  selectLiveWorkers,
   selectWorkersState,
   updateWorker,
 } from '@/features/workers/workersSlice'
@@ -42,7 +42,7 @@ const roleOrder = ['owner', 'manager', 'cashier', 'cooker', 'courier']
 export default function WorkersPage() {
   const dispatch = useDispatch()
   const currentUser = useSelector(selectUser)
-  const workers = useSelector(selectWorkers)
+  const workers = useSelector(selectLiveWorkers)
   const branches = useSelector(selectBranches)
   const { status, saving, deletingId, error } = useSelector(selectWorkersState)
 

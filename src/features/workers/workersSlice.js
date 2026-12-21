@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import api from '@/api/client'
 
 function resolveError(error, fallback) {
@@ -71,6 +71,10 @@ export const createWorker = createAsyncThunk(
         password: payload.password,
         role: payload.role,
         branchId: payload.branchId,
+        salary: payload.salary ?? 0,
+        schedule: payload.schedule || 'daily',
+        shiftStartDate: payload.shiftStartDate || null,
+        faceDescriptor: null,
         status: 'active',
         avatar: null,
         createdAt: now,
@@ -87,12 +91,21 @@ export const createWorker = createAsyncThunk(
   },
 )
 
+// Soft delete: the worker disappears from the lists and cannot log in, but the
+// attendance, payroll and order history keep pointing at them. (json-server's
+// DELETE would also erase every record that has this `workerId`.)
 export const deleteWorker = createAsyncThunk(
   'workers/deleteWorker',
   async (id, { rejectWithValue }) => {
     try {
-      await api.delete(`/workers/${id}`)
-      return id
+      const now = new Date().toISOString()
+      const { data } = await api.patch(`/workers/${id}`, {
+        status: 'deleted',
+        deletedAt: now,
+        updatedAt: now,
+        faceDescriptor: null,
+      })
+      return data
     } catch (error) {
       return rejectWithValue(
         resolveError(error, "Xodimni o'chirib bo'lmadi. Qayta urinib ko'ring."),
@@ -270,8 +283,8 @@ const workersSlice = createSlice({
       })
       .addCase(deleteWorker.fulfilled, (state, action) => {
         state.deletingId = null
-        state.items = state.items.filter(
-          (worker) => String(worker.id) !== String(action.payload),
+        state.items = state.items.map((worker) =>
+          String(worker.id) === String(action.payload.id) ? action.payload : worker,
         )
       })
       .addCase(deleteWorker.rejected, (state, action) => {
@@ -285,5 +298,10 @@ export const { clearWorkersError } = workersSlice.actions
 export default workersSlice.reducer
 
 export const selectWorkersState = (state) => state.workers
+// Everyone, including deleted workers (needed for history: payroll, attendance, orders).
 export const selectWorkers = (state) => state.workers.items
+// Workers shown in lists and counted as staff.
+export const selectLiveWorkers = createSelector([selectWorkers], (items) =>
+  items.filter((worker) => worker.status !== 'deleted'),
+)
 export const selectBranches = (state) => state.workers.branches

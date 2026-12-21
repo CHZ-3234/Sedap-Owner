@@ -24,7 +24,7 @@ export default function DeleteWorkerDialog({
             <div>
               <h2 className="text-base font-extrabold">Xodimni o'chirish</h2>
               <p className="mt-0.5 text-xs text-base-content/50">
-                Bu amalni qaytarib bo'lmaydi
+                Xodim ro'yxatdan olib tashlanadi
               </p>
             </div>
           </div>
@@ -58,8 +58,8 @@ export default function DeleteWorkerDialog({
             <span className="font-bold text-base-content">
               {worker.fullName}
             </span>{' '}
-            tizimdan butunlay o'chiriladi va u endi o'z paneliga kira olmaydi.
-            Davom etasizmi?
+            ro'yxatdan olib tashlanadi va u endi o'z paneliga kira olmaydi. Uning
+            davomati, oyligi va buyurtmalari tarixi saqlanib qoladi. Davom etasizmi?
           </p>
         </div>
 

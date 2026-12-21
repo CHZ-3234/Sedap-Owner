@@ -4,14 +4,14 @@ import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 import { FiBriefcase, FiLock, FiPlus, FiTrash2, FiX } from 'react-icons/fi'
 import { createRole, deleteRole, selectRolesState } from '@/features/roles/rolesSlice'
-import { selectWorkers } from '@/features/workers/workersSlice'
+import { selectLiveWorkers } from '@/features/workers/workersSlice'
 import useRoles from '@/hooks/useRoles'
 
 export default function RolesModal({ onClose }) {
   const dispatch = useDispatch()
   const { roles, style } = useRoles()
   const { saving } = useSelector(selectRolesState)
-  const workers = useSelector(selectWorkers)
+  const workers = useSelector(selectLiveWorkers)
   const [label, setLabel] = useState('')
   const [deletingId, setDeletingId] = useState(null)
 

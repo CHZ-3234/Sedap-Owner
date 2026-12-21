@@ -31,7 +31,7 @@ import {
 import {
   fetchDirectory,
   selectBranches,
-  selectWorkers,
+  selectLiveWorkers,
   selectWorkersState,
 } from '@/features/workers/workersSlice'
 import useLogout from '@/hooks/useLogout'
@@ -66,7 +66,7 @@ export default function ProfilePage() {
   const user = useSelector(selectUser)
   const orders = useSelector(selectOrders)
   const branches = useSelector(selectBranches)
-  const workers = useSelector(selectWorkers)
+  const workers = useSelector(selectLiveWorkers)
   const workersStatus = useSelector(selectWorkersState).status
   const { status, fetchedAt } = useSelector(selectSales)
   const handleLogout = useLogout()

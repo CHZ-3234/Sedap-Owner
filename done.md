@@ -4,6 +4,58 @@ Yangi yozuv eng tepaga qo'shiladi.
 
 ---
 
+## 2026-12-21 — Xodimni yumshoq o'chirish
+- Xodim o'chirilganda yozuv bazadan olib tashlanmaydi: `status: 'deleted'`, `deletedAt` yoziladi, yuz belgisi tozalanadi.
+  Sabab: json-server `DELETE` xodimga bog'liq davomat va oylik yozuvlarini ham o'chirib yuborar edi.
+- Xodimlar, filiallar, profil sahifalarida va rollar oynasida o'chirilganlar ko'rinmaydi (`selectLiveWorkers`).
+  Oylik, davomat, buyurtmalar, tahlil sahifalari barcha yozuvlarni ko'radi, shuning uchun tarix saqlanadi.
+- O'chirish oynasi matni yangilandi.
+
+## 2026-12-21 — Davomat va yuzni ro'yxatga olish
+- **Davomat** `/attendance`: kun va filial bo'yicha jadval — xodim, keldi, ketdi ("ishda" bugun hali ketmaganlarga), holat
+  (keldi / kech keldi / kelmadi / dam kuni / hali kelmadi), usul (yuz / qo'lda), yuz ro'yxatdami. Tepada: ishlashi kerak, keldi, kech keldi,
+  kelmadi, yuz ro'yxatdagilar soni. "Kech keldi" — smena boshlanishidan keyin `lateGraceMin` (boshlang'ich 15) daqiqadan so'ng.
+- **Yuzni ro'yxatga olish** (kamera oynasi): 3 ta suratdan o'rtacha 128 sonli yuz belgisi `workers.faceDescriptor` ga yoziladi (rasm saqlanmaydi);
+  bir nechta yuz yoki yuz yo'q bo'lsa rad etadi; yuzni o'chirish mumkin. Kutubxona `@vladmandic/face-api`, modellar CDN'dan, faqat kerak bo'lganda yuklanadi.
+- **Qo'lda belgilash**: Owner keldi/ketdi vaqtini kiritadi yoki o'zgartiradi, "Kelmadi deb belgilash" yozuvni olib tashlaydi (ikki bosqichli tasdiq).
+- `src/utils/face.js` — Cashier va Cooker kirishi uchun tayyor funksiyalar: `detectDescriptor`, `findMatch` (chegara 0.5), `startCamera`.
+- Yangi: `src/pages/attendance/AttendancePage.jsx`, `src/components/attendance/FaceEnrollModal.jsx`, `ManualModal.jsx`, `src/utils/face.js`, `src/utils/attendance.js`.
+- O'zgargan: `attendanceSlice.js`, `navigation.js`, `AppRoutes.jsx`, `package.json` (`@vladmandic/face-api`).
+
+## 2026-12-21 — Oylik, xodim oyligi va smenasi, ingredientlar
+- **Oylik** `/payroll`: oy tanlanadi (oldingi/keyingi), filial filtri. Har xodim: oylik, ishlagan kunlar / reja, hisoblangan,
+  jarima (kechikish soni bilan), bonus, avans, qo'lga tegadigan summa, holat. Tepada jami hisoblangan, jarima va to'lanishi kerak summa.
+  Bonus/avans oynasi (qo'lga tegadigan summa oldindan ko'rinadi), "To'landi" belgisi (to'langan oy tahrirlanmaydi, "Bekor qilish" bor).
+  Formula: `oylik ÷ reja kunlari × ishlagan kunlar − jarima + bonus − avans`; jarima faqat oshpazlarga: kechikkan buyurtmalar × jarima% × oylik,
+  hisoblangan summadan oshmaydi. Reja kunlari smena jadvalidan, xodim qo'shilgan kundan boshlab hisoblanadi.
+- **Xodim formasi**: oylik (so'm), ish jadvali (2 kun ish 2 kun dam / har kuni, yakshanbadan tashqari), 2/2 uchun smena boshlanadigan sana.
+- **Ingredientlar** taom detalida (`/foods/:id`): ro'yxat, qo'shish va olib tashlash (`products[].ingredients`, Cashier ham shuni ishlatadi).
+- Yangi: `src/pages/payroll/PayrollPage.jsx`, `src/components/payroll/AdjustModal.jsx`, `src/features/attendance/attendanceSlice.js`, `src/features/payroll/payrollSlice.js`.
+- O'zgargan: `WorkerFormModal.jsx`, `workersSlice.js` (yangi xodimda oylik/smena), `utils/schedule.js`, `FoodDetailPage.jsx`, `store.js`, `navigation.js`, `AppRoutes.jsx`.
+
+## 2026-12-21 — Buyurtmalar va Analitika
+- **Buyurtmalar** `/orders`: jadval (№, vaqt, filial, mijoz, taomlar, summa, oshpaz, holat, muddat). Kechikkan qator qizil:
+  "Kechikdi N daq" (tayyor bo'lgan) yoki "N daq o'tdi" (hali tayyor emas). Filtrlar: filial, Kun / Oy / Hammasi, holat, faqat kechikkanlar.
+  Tepada 4 karta (buyurtmalar, jarayonda, kechikkanlar, hozir kechikayotganlar). Sahifa har 30 soniyada yangilanadi.
+- **Analitika** `/analytics`: Kun / Hafta / Oy / Yil va filial bo'yicha: kechikishlar soni va foizi, o'rtacha tayyorlash vaqti,
+  oshxona bahosi (Cooker paneli yozgan `rating`), jarimalar, bekor qilinganlar; oshpazlar jadvali (buyurtma, kechikkan, o'rtacha vaqt,
+  baho, jarima); soatlar bo'yicha yuk (kechikkanlari qizil); kategoriya bo'yicha tushum.
+- **Kechikish qoidalari** (Analitika pastida): asosiy muddat, navbatdagi har buyurtma uchun qo'shimcha daqiqa, jarima foizi — `PATCH /settings`.
+- Yangi: `src/utils/kitchen.js`, `src/features/settings/settingsSlice.js`, `src/pages/orders/OrdersPage.jsx`, `src/pages/analytics/AnalyticsPage.jsx`.
+- O'zgargan: `src/app/store.js`, `src/config/navigation.js`, `src/routes/AppRoutes.jsx`. Server: `seed-demo.mjs` (baho va `completedAt`).
+
+## 2026-12-21 — Taomlar, taom detali, Taqvim
+- **Taomlar** `/foods`: kategoriya tablari (soni bilan), "Hammasi" da kategoriya bo'yicha bo'limlar, qidiruv, holat filtri
+  (Menyuda / Menyuda yo'q / Chegirmada), 4 ta statistika kartasi. Kartada rasm, narx, chegirma (eski narx chizilgan, "-20%").
+  Rasm bo'lmasa emoji, u ham bo'lmasa ikonka (rasm sinsa ham sahifa buzilmaydi).
+- **Taom detali** `/foods/:id`: katta rasm, kategoriya, narx va chegirma muddati, Chegirma qo'yish / olish, Menyudan olish / qaytarish,
+  sotilgan dona, tushum, buyurtmalar soni, oxirgi sotilgan kun, oxirgi 6 oy grafigi, filiallar bo'yicha sotuv.
+- **Taqvim** `/calendar`: oylik setka (dushanbadan), har kunda buyurtmalar soni va bekor qilinganlar, ko'p buyurtmali kun to'qroq,
+  filial filtri, oy statistikasi (buyurtmalar, tushum, eng gavjum kun). Kun bosilsa o'ng tomonda shu kunning buyurtmalari
+  (vaqt, mijoz, summa, holat, kechikkan bo'lsa qizil yorliq).
+- Yangi: `src/utils/schedule.js`, `delays.js`, `payroll.js`, `foods.js`, `calendar.js`, `src/components/foods/*`, `src/pages/foods/*`, `src/pages/calendar/*`.
+- O'zgargan: `productsSlice.js` (kategoriyalar), `navigation.js`, `AppRoutes.jsx`.
+
 ## 2026-12-14 — Rollar, xodimni tahrirlash, filiallar
 - **Rollar**: Xodimlar sahifasida "Rollar" oynasi — owner yangi lavozim qo'shadi (masalan, "Ofitsiant"),
   keraksizini o'chiradi. Tizim rollari (owner, manager, cashier, cooker, courier) o'chmaydi; xodimi bor rol ham o'chmaydi.
