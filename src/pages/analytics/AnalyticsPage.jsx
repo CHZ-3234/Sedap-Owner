@@ -32,12 +32,20 @@ function RulesCard({ settings }) {
     baseDeadlineMin: String(settings.baseDeadlineMin),
     extraPerOrderMin: String(settings.extraPerOrderMin),
     penaltyPercent: String(settings.penaltyPercent),
+    fixedSharePercent: String(settings.fixedSharePercent),
+    cookDailyNorm: String(settings.cookDailyNorm),
+    cashierDailyNorm: String(settings.cashierDailyNorm),
+    branchDailyNorm: String(settings.branchDailyNorm),
   })
 
   const values = {
     baseDeadlineMin: Number(form.baseDeadlineMin),
     extraPerOrderMin: Number(form.extraPerOrderMin),
     penaltyPercent: Number(form.penaltyPercent),
+    fixedSharePercent: Number(form.fixedSharePercent),
+    cookDailyNorm: Number(form.cookDailyNorm),
+    cashierDailyNorm: Number(form.cashierDailyNorm),
+    branchDailyNorm: Number(form.branchDailyNorm),
   }
   const valid =
     values.baseDeadlineMin >= 1 &&
@@ -45,7 +53,12 @@ function RulesCard({ settings }) {
     values.extraPerOrderMin >= 0 &&
     values.extraPerOrderMin <= 30 &&
     values.penaltyPercent >= 0 &&
-    values.penaltyPercent <= 20
+    values.penaltyPercent <= 20 &&
+    values.fixedSharePercent >= 0 &&
+    values.fixedSharePercent <= 100 &&
+    values.cookDailyNorm > 0 &&
+    values.cashierDailyNorm > 0 &&
+    values.branchDailyNorm > 0
 
   const submit = async (event) => {
     event.preventDefault()
@@ -60,6 +73,25 @@ function RulesCard({ settings }) {
     { key: 'extraPerOrderMin', label: "Navbatdagi har buyurtma uchun (daqiqa)", hint: '0–30' },
     { key: 'penaltyPercent', label: "Jarima (oylikdan, %)", hint: 'Har kechikkan buyurtma uchun, 0–20' },
   ]
+  const payFields = [
+    { key: 'fixedSharePercent', label: "Doimiy qism (oylikdan, %)", hint: 'Qolgani ish natijasiga bog\'liq, 0–100' },
+    { key: 'cookDailyNorm', label: 'Oshpaz normasi (buyurtma/kun)', hint: 'Ishlagan kuniga' },
+    { key: 'cashierDailyNorm', label: 'Kassir normasi (buyurtma/kun)', hint: 'Ishlagan kuniga' },
+    { key: 'branchDailyNorm', label: 'Filial normasi (buyurtma/kun)', hint: 'Menejer, ofitsiant, farrosh uchun' },
+  ]
+  const renderField = (field) => (
+    <label key={field.key} className="block">
+      <span className="field-label">{field.label}</span>
+      <input
+        type="number"
+        step="any"
+        value={form[field.key]}
+        onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
+        className="input input-sm w-full border-base-300 bg-base-100 text-sm font-bold"
+      />
+      <span className="mt-1 block text-[10px] text-base-content/40">{field.hint}</span>
+    </label>
+  )
 
   return (
     <form onSubmit={submit} className="surface p-5">
@@ -68,21 +100,14 @@ function RulesCard({ settings }) {
         Muddat = asosiy muddat + oshpaz navbatidagi buyurtmalar soni × qo'shimcha daqiqa. O'zgarish yangi buyurtmalarga
         amal qiladi; jarima hisobi darhol yangilanadi.
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        {fields.map((field) => (
-          <label key={field.key} className="block">
-            <span className="field-label">{field.label}</span>
-            <input
-              type="number"
-              step="any"
-              value={form[field.key]}
-              onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
-              className="input input-sm w-full border-base-300 bg-base-100 text-sm font-bold"
-            />
-            <span className="mt-1 block text-[10px] text-base-content/40">{field.hint}</span>
-          </label>
-        ))}
-      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">{fields.map(renderField)}</div>
+
+      <h2 className="mt-6 text-sm font-extrabold">Oylik hisobi qoidalari</h2>
+      <p className="mt-1 text-xs text-base-content/50">
+        Oylik = oklad × davomat × (doimiy qism + ish qismi × natija). Natija = bajarilgan ish / norma (ko'pi bilan 100%).
+        Oshpaz: tayyorlagan buyurtmalari, kassir: qabul qilganlari, boshqalar: filial buyurtmalari.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{payFields.map(renderField)}</div>
       <button type="submit" disabled={!valid || saving} className="btn btn-primary btn-sm mt-4">
         {saving ? 'Saqlanmoqda...' : 'Saqlash'}
       </button>
@@ -279,7 +304,7 @@ export default function AnalyticsPage() {
         </section>
       </div>
 
-      <RulesCard key={`${settings.baseDeadlineMin}-${settings.extraPerOrderMin}-${settings.penaltyPercent}`} settings={settings} />
+      <RulesCard key={`${settings.baseDeadlineMin}-${settings.extraPerOrderMin}-${settings.penaltyPercent}-${settings.fixedSharePercent}-${settings.cookDailyNorm}-${settings.cashierDailyNorm}-${settings.branchDailyNorm}`} settings={settings} />
     </div>
   )
 }

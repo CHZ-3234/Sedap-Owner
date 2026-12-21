@@ -4,6 +4,14 @@ Yangi yozuv eng tepaga qo'shiladi.
 
 ---
 
+## 2026-12-21 — Oylik ishga qarab hisoblanadi
+- Faqat kelgan kun uchun emas: oylik = oklad × davomat × (doimiy qism + ish qismi × ish natijasi). Doimiy qism boshlang'ich 50%.
+- Ish natijasi = bajarilgan ish / norma (ko'pi bilan 100%): oshpaz — tayyorlagan buyurtmalari, kassir — qabul qilganlari,
+  menejer/ofitsiant/farrosh — o'z filialining buyurtmalari. Kechikish jarimasi oshpazda qoladi.
+- Oylik jadvalida "Ish natijasi" ustuni (foiz va bajarilgan/norma). Analitika qoidalar formasida doimiy qism va normalar o'zgartiriladi.
+- Yangi sozlamalar: `fixedSharePercent`, `cookDailyNorm`, `cashierDailyNorm`, `branchDailyNorm` (server `settings`, seed va README yangilandi).
+- O'zgargan: `utils/payroll.js`, `utils/delays.js`, `PayrollPage.jsx`, `AnalyticsPage.jsx`.
+
 ## 2026-12-21 — Xodimni yumshoq o'chirish
 - Xodim o'chirilganda yozuv bazadan olib tashlanmaydi: `status: 'deleted'`, `deletedAt` yoziladi, yuz belgisi tozalanadi.
   Sabab: json-server `DELETE` xodimga bog'liq davomat va oylik yozuvlarini ham o'chirib yuborar edi.

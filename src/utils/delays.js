@@ -12,6 +12,11 @@ export const DEFAULT_SETTINGS = {
   penaltyPercent: 1,
   shiftStartTime: '09:00',
   lateGraceMin: 15,
+  // Pay: how much of the salary is fixed (by days worked); the rest depends on work done.
+  fixedSharePercent: 50,
+  cookDailyNorm: 1,
+  cashierDailyNorm: 1,
+  branchDailyNorm: 2,
 }
 
 const MINUTE = 60 * 1000

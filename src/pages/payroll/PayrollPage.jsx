@@ -37,6 +37,12 @@ function shiftMonth(value, step) {
   return monthKey(new Date(year, month - 1 + step, 1))
 }
 
+const workTitle = {
+  cook: 'Tayyorlagan buyurtmalari / norma (ishlagan kun x kunlik norma)',
+  cashier: 'Qabul qilgan buyurtmalari / norma (ishlagan kun x kunlik norma)',
+  branch: 'Filial buyurtmalari / filial normasi (rejadagi kun x kunlik norma)',
+}
+
 export default function PayrollPage() {
   const dispatch = useDispatch()
   const workers = useSelector(selectWorkers)
@@ -126,7 +132,7 @@ export default function PayrollPage() {
       <PageHeader
         eyebrow="Xodimlar"
         title="Oylik"
-        subtitle="Oylik = oylik summa ÷ rejadagi kunlar × ishlagan kunlar − jarima + bonus − avans. Ishlagan kunlar davomatdan, jarima kechikkan buyurtmalardan olinadi."
+        subtitle="Oylik = oklad × davomat × (doimiy qism + ish qismi × ish natijasi) − jarima + bonus − avans. Faqat kelish emas, bajarilgan ish ham hisobga olinadi; foizlar va normalar Analitika sahifasida."
         actions={<BranchFilter branches={branches} value={branchValue} onChange={setBranchValue} />}
       />
 
@@ -155,7 +161,7 @@ export default function PayrollPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Xodimlar" value={`${totals.people} ta`} hint={`${totals.paidCount} tasiga to'langan`} icon={FiUsers} />
-        <StatCard label="Hisoblangan" value={formatSum(totals.earned)} hint="Jarimasiz" icon={FiDollarSign} />
+        <StatCard label="Hisoblangan" value={formatSum(totals.earned)} hint="Davomat va ish natijasi bo'yicha, jarimasiz" icon={FiDollarSign} />
         <StatCard label="Jarimalar" value={formatSum(totals.penalty)} hint="Kechikkan buyurtmalar uchun" icon={FiAlertTriangle} danger={totals.penalty > 0} />
         <StatCard label="To'lanishi kerak" value={formatSum(totals.unpaid)} hint={`Jami qo'lga: ${formatSum(totals.net)}`} icon={FiCheckCircle} />
       </div>
@@ -171,6 +177,7 @@ export default function PayrollPage() {
                   <th>Xodim</th>
                   <th className="text-right">Oylik</th>
                   <th className="text-right">Kunlar</th>
+                  <th className="text-right">Ish natijasi</th>
                   <th className="text-right">Hisoblangan</th>
                   <th className="text-right">Jarima</th>
                   <th className="text-right">Bonus</th>
@@ -196,6 +203,15 @@ export default function PayrollPage() {
                       <td className="whitespace-nowrap text-right text-xs">{formatSum(pay.salary)}</td>
                       <td className="whitespace-nowrap text-right text-xs font-semibold">
                         {pay.workedDays} <span className="text-base-content/40">/ {pay.plannedDays}</span>
+                      </td>
+                      <td
+                        className={`whitespace-nowrap text-right text-xs ${pay.workPercent < 100 ? 'font-bold text-warning' : ''}`}
+                        title={workTitle[pay.workKind]}
+                      >
+                        {pay.workPercent}%
+                        <span className="block text-[10px] font-medium text-base-content/40">
+                          {pay.workDone} / {pay.workNorm} ta
+                        </span>
                       </td>
                       <td className="whitespace-nowrap text-right text-xs">{formatSum(pay.earned)}</td>
                       <td className={`whitespace-nowrap text-right text-xs ${pay.penalty > 0 ? 'font-bold text-error' : 'text-base-content/35'}`}>
