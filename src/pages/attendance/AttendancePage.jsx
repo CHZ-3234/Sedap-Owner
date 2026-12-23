@@ -6,6 +6,7 @@ import EmptyState from '@/components/common/EmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import StatCard from '@/components/common/StatCard'
 import FaceEnrollModal from '@/components/attendance/FaceEnrollModal'
+import ChecksModal from '@/components/attendance/ChecksModal'
 import ManualModal from '@/components/attendance/ManualModal'
 import BranchFilter from '@/components/dashboard/BranchFilter'
 import {
@@ -27,7 +28,22 @@ import useRoles from '@/hooks/useRoles'
 import { matchesBranch } from '@/utils/analytics'
 import { atTime, getAttendanceState } from '@/utils/attendance'
 import { formatDate, formatTime } from '@/utils/formatters'
+import { summarizeChecks } from '@/utils/presence'
 import { dateKey, isScheduledOn } from '@/utils/schedule'
+
+// "Nazorat" cell: how many presence checks passed or were missed; opens the full list.
+function PresenceCell({ record, onOpen }) {
+  const summary = summarizeChecks(record)
+  if (!record || summary.checks.length === 0) return <span className="text-base-content/35">—</span>
+
+  return (
+    <button type="button" onClick={onOpen} className="flex items-center gap-1.5 font-bold hover:underline">
+      <span className="text-success">{summary.passed} ✓</span>
+      <span className={summary.missed ? 'text-error' : 'text-base-content/35'}>{summary.missed} ✗</span>
+      {summary.locks > 0 && <span className="rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] text-warning-content">qulf {summary.locks}</span>}
+    </button>
+  )
+}
 
 const METHOD_LABEL = { face: 'Yuz', manual: "Qo'lda" }
 
@@ -47,6 +63,7 @@ export default function AttendancePage() {
   const [branchValue, setBranchValue] = useState('all')
   const [faceWorker, setFaceWorker] = useState(null)
   const [manual, setManual] = useState(null)
+  const [checksOf, setChecksOf] = useState(null)
 
   const monthValue = dateValue.slice(0, 7)
 
@@ -153,7 +170,7 @@ export default function AttendancePage() {
       <PageHeader
         eyebrow="Xodimlar"
         title="Davomat"
-        subtitle={`Kim qachon keldi va ketdi. Xodim Cashier va Cooker panellariga yuzi orqali kirganda davomat avtomatik yoziladi. ${settings.shiftStartTime} dan ${settings.lateGraceMin} daqiqadan keyin kelsa "kech keldi".`}
+        subtitle={`Kim qachon keldi va ketdi. Xodim Cashier yoki Cooker'da «Ishni boshlash» bosib yuzini tasdiqlaganda davomat avtomatik yoziladi, ish davomida kamera yuzni vaqti-vaqti bilan tekshiradi. ${settings.shiftStartTime} dan ${settings.lateGraceMin} daqiqadan keyin kelsa "kech keldi".`}
         actions={<BranchFilter branches={branches} value={branchValue} onChange={setBranchValue} />}
       />
 
@@ -200,6 +217,7 @@ export default function AttendancePage() {
                   <th>Ketdi</th>
                   <th>Holat</th>
                   <th>Usul</th>
+                  <th>Nazorat</th>
                   <th>Yuz</th>
                   <th />
                 </tr>
@@ -220,6 +238,9 @@ export default function AttendancePage() {
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${state.className}`}>{state.label}</span>
                     </td>
                     <td className="text-xs text-base-content/55">{record ? METHOD_LABEL[record.method] || '—' : '—'}</td>
+                    <td className="whitespace-nowrap text-xs">
+                      <PresenceCell record={record} onOpen={() => setChecksOf({ worker, record })} />
+                    </td>
                     <td>
                       <span className={`text-[11px] font-bold ${Array.isArray(worker.faceDescriptor) ? 'text-success' : 'text-base-content/35'}`}>
                         {Array.isArray(worker.faceDescriptor) ? "Ro'yxatda" : "Yo'q"}
@@ -247,6 +268,10 @@ export default function AttendancePage() {
             </table>
           </div>
         </section>
+      )}
+
+      {checksOf && (
+        <ChecksModal worker={checksOf.worker} record={checksOf.record} dateValue={dateValue} onClose={() => setChecksOf(null)} />
       )}
 
       {faceWorker && (
